@@ -60,7 +60,10 @@
 
                     <div class="flex justify-between items-center mb-3 border-b border-gray-100 pb-2 relative z-20 bg-white">
                         <button @click="animateSwipe(-1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-10 text-center active:scale-90">〈</button>
-                        <h2 class="text-base font-black text-slate-700 select-none">{{ currentYear }} / {{ String(currentMonth + 1).padStart(2, '0') }}</h2>
+                        <div class="flex items-center gap-2">
+                            <h2 class="text-base font-black text-slate-700 select-none">{{ currentYear }} / {{ String(currentMonth + 1).padStart(2, '0') }}</h2>
+                            <a href="https://dankuto.github.io/Lftc/" title="切換到 LFTC 行事曆" class="text-[10px] font-bold px-2 py-1 rounded-md bg-slate-100 text-slate-500 border border-slate-200 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 active:scale-95 transition-all">LFTC ↗</a>
+                        </div>
                         <button @click="animateSwipe(1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-10 text-center active:scale-90">〉</button>
                     </div>
                     
