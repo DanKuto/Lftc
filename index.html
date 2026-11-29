@@ -59,9 +59,9 @@
                     </div>
 
                     <div class="flex justify-between items-center mb-3 border-b border-gray-100 pb-2 relative z-20 bg-white">
-                        <button @click="animateSwipe(-1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-10 text-center active:scale-90">〈</button>
+                        <button @click="executeSwipeAnimation(-1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-10 text-center active:scale-90">〈</button>
                         <h2 class="text-base font-black text-slate-700 select-none">{{ currentYear }} / {{ String(currentMonth + 1).padStart(2, '0') }}</h2>
-                        <button @click="animateSwipe(1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-10 text-center active:scale-90">〉</button>
+                        <button @click="executeSwipeAnimation(1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-10 text-center active:scale-90">〉</button>
                     </div>
                     
                     <div class="grid grid-cols-7 text-center text-[10px] font-black text-slate-400 uppercase mb-1 select-none relative z-20 bg-white shrink-0">
