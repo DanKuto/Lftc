@@ -69,8 +69,8 @@
                             <button @click="executeSwipeAnimation(1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-8 text-center active:scale-90">〉</button>
                         </div>
                         <div class="justify-self-end">
-                            <a href="https://dankuto.github.io/Lftc/F22/" title="切換到 F22 行事曆" class="inline-flex items-center gap-1 text-xs font-bold pl-2.5 pr-3 py-1.5 rounded-full bg-gradient-to-r from-slate-700 to-slate-800 text-white shadow-sm shadow-slate-300 hover:from-blue-600 hover:to-blue-700 hover:shadow-blue-200 active:scale-95 transition-all">
-                                <span class="text-[13px] leading-none">⇄</span>F22
+                            <a href="https://dankuto.github.io/Lftc/F25/" title="切換到 F25 行事曆" class="inline-flex items-center gap-1 text-xs font-bold pl-2.5 pr-3 py-1.5 rounded-full bg-gradient-to-r from-slate-700 to-slate-800 text-white shadow-sm shadow-slate-300 hover:from-blue-600 hover:to-blue-700 hover:shadow-blue-200 active:scale-95 transition-all">
+                                <span class="text-[13px] leading-none">⇄</span>F25
                             </a>
                         </div>
                     </div>
@@ -1161,7 +1161,7 @@
 
                     // 將這張精準排版的表加入 Excel 並匯出
                     XLSX.utils.book_append_sheet(wb, ws2, "每日排程");
-                    XLSX.writeFile(wb, `現場排程表_${this.todayStr}.xlsx`);
+                    XLSX.writeFile(wb, `AP7現場排程表_${this.todayStr}.xlsx`);
                 },
                 isTaskCompleted(task) { return task.isCompleted || task.isSuspended || task.endDate < this.todayStr; },
                 getContractorColor(contractor) {
