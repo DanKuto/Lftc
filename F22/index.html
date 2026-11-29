@@ -59,15 +59,20 @@
                     </div>
 
                     <div class="grid grid-cols-[1fr_auto_1fr] items-center mb-3 border-b border-gray-100 pb-2 relative z-20 bg-white">
-                        <div class="justify-self-start">
-                            <a href="https://dankuto.github.io/Lftc/" title="切換到 AP7 行事曆" class="inline-block text-xs font-bold px-3 py-1.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200 active:scale-95 transition-all">AP7 ↗</a>
+                        <div class="justify-self-start flex items-center gap-1.5 select-none">
+                            <span class="w-2 h-2 rounded-full bg-blue-500"></span>
+                            <span class="text-sm font-black text-slate-700 tracking-wider">F22</span>
                         </div>
                         <div class="flex items-center gap-1">
                             <button @click="executeSwipeAnimation(-1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-8 text-center active:scale-90">〈</button>
                             <h2 class="text-base font-black text-slate-700 select-none">{{ currentYear }} / {{ String(currentMonth + 1).padStart(2, '0') }}</h2>
                             <button @click="executeSwipeAnimation(1)" class="p-2 font-bold text-slate-400 hover:text-blue-500 transition-colors w-8 text-center active:scale-90">〉</button>
                         </div>
-                        <div></div>
+                        <div class="justify-self-end">
+                            <a href="https://dankuto.github.io/Lftc/" title="切換到 AP7 行事曆" class="inline-flex items-center gap-1 text-xs font-bold pl-2.5 pr-3 py-1.5 rounded-full bg-gradient-to-r from-slate-700 to-slate-800 text-white shadow-sm shadow-slate-300 hover:from-blue-600 hover:to-blue-700 hover:shadow-blue-200 active:scale-95 transition-all">
+                                <span class="text-[13px] leading-none">⇄</span>AP7
+                            </a>
+                        </div>
                     </div>
                     
                     <div class="grid grid-cols-7 text-center text-[10px] font-black text-slate-400 uppercase mb-1 select-none relative z-20 bg-white shrink-0">
