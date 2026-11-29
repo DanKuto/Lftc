@@ -571,7 +571,7 @@
         
         enableIndexedDbPersistence(db).catch((err) => { console.warn("無法啟用離線快取:", err); });
 
-        const COLLECTION_NAME = 'tasks_F22'; // F25 的資料（集合名稱沿用舊名，勿改）
+        const COLLECTION_NAME = 'tasks_F25';
         const tasksCollection = collection(db, COLLECTION_NAME);
 
         const CONFIG = {
