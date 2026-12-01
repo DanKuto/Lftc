@@ -576,8 +576,8 @@
         const CONFIG = {
             buildings: ['FAB', 'CUP', 'OFFICE', 'SUP', '倉庫'],
             floors: ['ALL', 'LB1', 'LB2', 'L10', 'L20', 'L30', 'L40', 'L50', 'L60', 'L70', 'LR1', 'LR2'],
-            contractors: ['領鋒', '和億', '常祐', '宏鎝', '富懋', '明辰', '明凱', '寰霈', '金鐠鑼', '金鴻通'],
-            managers: ['N/A', '睿智', '昱凱', '國展', '旭承', '勝祿', '雯欣', '香雲', '怡霈', '語宸', '翊涵', '承憲', '庭綺', '支援'],
+            contractors: ['領鋒', '和億', '常祐', '韋智', '鑫家', '愷越', '明凱', '寰霈', '金鐠鑼', '金鴻通'],
+            managers: ['N/A', '睿智', '昱凱', '國展', '旭承', '慶日', '雯欣', '香雲', '怡霈', '語宸',  '承憲', '庭綺', '支援'],
             categories: {
                 '基地訊號': ['光纖管線', '導波管線', '配管', '分歧器', '天線'],
                 '機櫃安裝': ['機櫃定位', '機櫃下線槽安裝', '設備安裝', '光纖融接'],
@@ -1165,7 +1165,7 @@
                 },
                 isTaskCompleted(task) { return task.isCompleted || task.isSuspended || task.endDate < this.todayStr; },
                 getContractorColor(contractor) {
-                    const fixedMap = { '和億': 'bg-teal-500', '富懋': 'bg-green-700', '明辰': 'bg-rose-500', '明凱': 'bg-blue-600', '金鐠鑼': 'bg-purple-600', '金鴻通': 'bg-yellow-400', '領鋒': 'bg-cyan-600', '寰霈': 'bg-indigo-600', '宏鎝': 'bg-pink-400','常祐': 'bg-orange-400' };
+                    const fixedMap = { '和億': 'bg-teal-500', '韋智': 'bg-green-700', '鑫家': 'bg-rose-500', '愷越': 'bg-yellow-600', '明凱': 'bg-blue-600', '金鐠鑼': 'bg-purple-600', '金鴻通': 'bg-yellow-400', '領鋒': 'bg-cyan-600', '寰霈': 'bg-indigo-600', '宏鎝': 'bg-pink-400','常祐': 'bg-orange-400' };
                     let name = (contractor || '').trim(); return fixedMap[name] || 'bg-slate-400';
                 },
                 getLocations(task) { return task.locations || [{ phase: '廠區', building: task.building, floor: task.floor }]; },
