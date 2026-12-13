@@ -96,7 +96,7 @@
                              style="transform: translateX(-33.333333%);">
                             
                             <div v-for="(gridInfo, mIndex) in threeMonthsGrids" :key="mIndex" class="w-1/3 grid grid-cols-7 border-t border-l border-slate-100 bg-white select-none">
-                                <div v-for="(day, index) in gridInfo" :key="index" class="min-h-[75px] border-b border-r border-slate-100 py-1 flex flex-col overflow-hidden" :class="{'bg-blue-50/60': isToday(day.dateStr), 'bg-slate-50/70': day.isWeekend && day.day}">
+                                <div v-for="(day, index) in gridInfo" :key="index" class="min-h-[75px] border-b border-r border-slate-100 py-1 flex flex-col overflow-visible" :class="{'bg-blue-50/60': isToday(day.dateStr), 'bg-slate-50/70': day.isWeekend && day.day}">
                                     <span v-if="day.day" class="text-xs font-bold mb-1 mx-1 w-5 h-5 flex items-center justify-center rounded-full pointer-events-none tabular-nums" :class="isToday(day.dateStr) ? 'bg-blue-600 text-white' : (day.isWeekend ? 'text-rose-400' : 'text-slate-400')">{{ day.day }}</span>
                                     
                                     <div class="flex-grow flex flex-col relative w-full pt-[2px]">
@@ -1084,9 +1084,9 @@
                                 }
                                 
                                 if (dateStr === task.startDate && dateStr === task.endDate) classes += 'rounded-[2px] right-[2px] left-[2px]';
-                                else if (dateStr === task.startDate) classes += 'rounded-l-[2px] left-[2px] right-0';
+                                else if (dateStr === task.startDate) classes += 'rounded-l-[2px] left-[2px] -right-px';
                                 else if (dateStr === task.endDate) classes += 'rounded-r-[2px] right-[2px] left-0';
-                                else classes += 'rounded-none left-0 right-0';
+                                else classes += 'rounded-none left-0 -right-px';
                                 dayData.tracks[idx] = { task, _calendarClasses: classes, isTextVisible: (dateStr === task.startDate || d.getDay() === 0 || i === 1) };
                             }
                         }
