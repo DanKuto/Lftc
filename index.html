@@ -152,10 +152,10 @@
                                         <div class="flex-grow flex flex-col relative w-full">
                                             <div v-for="n in (day.maxTrack >= 0 ? day.maxTrack + 1 : 0)" :key="'track-'+(n-1)" class="calendar-track w-full">
                                                 <div v-if="day.tracks[n-1]"
-                                                     class="text-[10px] leading-none truncate absolute top-0 bottom-[2px] flex items-center gap-[3px] z-10 pointer-events-none"
+                                                     class="text-[10px] leading-none whitespace-nowrap overflow-hidden absolute top-0 bottom-[2px] flex items-center gap-[2px] z-10 pointer-events-none tracking-[-0.03em]"
                                                      :class="day.tracks[n-1]._calendarClasses">
-                                                    <span v-if="!day.tracks[n-1].isMulti" class="w-[6px] h-[6px] rounded-full shrink-0" :class="getContractorColor(day.tracks[n-1].task.contractor)"></span>
-                                                    <span v-if="day.tracks[n-1].isTextVisible" class="truncate">{{ day.tracks[n-1].task.mainCategory || day.tracks[n-1].task.contractor || '未指定' }}</span>
+                                                    <span v-if="!day.tracks[n-1].isMulti" class="w-[5px] h-[5px] rounded-full shrink-0" :class="getContractorColor(day.tracks[n-1].task.contractor)"></span>
+                                                    <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden">{{ day.tracks[n-1].task.mainCategory || day.tracks[n-1].task.contractor || '未指定' }}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1180,11 +1180,11 @@
                                 // 跨天工項：包商顏色色條；單天工項：包商色點＋工項名稱
                                 if (isMulti) {
                                     classes += this.getContractorColor(task.contractor) + ' text-white font-bold px-1.5 ';
-                                    if (dateStr === task.startDate) classes += 'rounded-l-[4px] left-[2px] -right-px';
+                                    if (dateStr === task.startDate) classes += 'rounded-l-[4px] left-[2px] right-0';
                                     else if (dateStr === task.endDate) classes += 'rounded-r-[4px] right-[2px] left-0';
-                                    else classes += 'rounded-none left-0 -right-px';
+                                    else classes += 'rounded-none left-0 right-0';
                                 } else {
-                                    classes += 'text-stone-800 left-[3px] right-[2px]';
+                                    classes += 'text-stone-800 left-[2px] right-0';
                                 }
                                 dayData.tracks[idx] = { task, isMulti, _calendarClasses: classes, isTextVisible: (!isMulti || dateStr === task.startDate || d.getDay() === 0 || i === 1) };
                             }
