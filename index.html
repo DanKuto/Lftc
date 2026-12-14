@@ -153,9 +153,10 @@
                                             <div v-for="n in (day.maxTrack >= 0 ? day.maxTrack + 1 : 0)" :key="'track-'+(n-1)" class="calendar-track w-full">
                                                 <div v-if="day.tracks[n-1]"
                                                      class="text-[10px] leading-none whitespace-nowrap overflow-hidden absolute top-0 bottom-[2px] flex items-center gap-[2px] z-10 pointer-events-none tracking-[-0.03em]"
-                                                     :class="day.tracks[n-1]._calendarClasses">
+                                                     :class="[day.tracks[n-1]._calendarClasses, day.tracks[n-1].isMulti && day.tracks[n-1].isTextVisible ? 'overflow-visible !z-20' : '']">
                                                     <span v-if="!day.tracks[n-1].isMulti" class="w-[5px] h-[5px] rounded-full shrink-0" :class="getContractorColor(day.tracks[n-1].task.contractor)"></span>
-                                                    <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden"><b class="font-bold">{{ day.tracks[n-1].task.contractor || '未指定' }}</b><span v-if="day.tracks[n-1].task.mainCategory" class="font-normal opacity-75"> {{ day.tracks[n-1].task.mainCategory }}</span></span>
+                                                    <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden whitespace-nowrap shrink-0"
+                                                          :style="day.tracks[n-1].isMulti ? { width: `calc(${day.tracks[n-1].spanDays * 100}% - 10px)` } : { maxWidth: '100%' }"><b class="font-bold">{{ day.tracks[n-1].task.contractor || '未指定' }}</b><span v-if="day.tracks[n-1].task.mainCategory" class="font-normal opacity-75 ml-[3px]">{{ day.tracks[n-1].task.mainCategory }}</span></span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1187,7 +1188,17 @@
                                 } else {
                                     classes += 'text-stone-800 left-[2px] right-0';
                                 }
-                                dayData.tracks[idx] = { task, isMulti, _calendarClasses: classes, isTextVisible: (!isMulti || dateStr === task.startDate || d.getDay() === 0 || i === 1) };
+                                const isTextVisible = !isMulti || dateStr === task.startDate || d.getDay() === 0 || i === 1;
+                                // 跨天色條的文字可以延伸到同一週後面幾天，不會只擠在第一格
+                                let spanDays = 1;
+                                if (isMulti && isTextVisible) {
+                                    for (let k = i + 1; k <= daysInMonth; k++) {
+                                        if (new Date(targetYear, targetMonth, k).getDay() === 0) break;
+                                        if (trackUsage[k - 1][idx] !== task.id) break;
+                                        spanDays++;
+                                    }
+                                }
+                                dayData.tracks[idx] = { task, isMulti, spanDays, _calendarClasses: classes, isTextVisible };
                             }
                         }
                         days.push(dayData);
