@@ -155,7 +155,7 @@
                                                      class="text-[10px] leading-none whitespace-nowrap overflow-hidden absolute top-0 bottom-[2px] flex items-center gap-[2px] z-10 pointer-events-none tracking-[-0.03em]"
                                                      :class="day.tracks[n-1]._calendarClasses">
                                                     <span v-if="!day.tracks[n-1].isMulti" class="w-[5px] h-[5px] rounded-full shrink-0" :class="getContractorColor(day.tracks[n-1].task.contractor)"></span>
-                                                    <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden">{{ day.tracks[n-1].task.mainCategory || day.tracks[n-1].task.contractor || '未指定' }}</span>
+                                                    <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden"><b class="font-bold">{{ day.tracks[n-1].task.contractor || '未指定' }}</b><span v-if="day.tracks[n-1].task.mainCategory" class="font-normal opacity-75"> {{ day.tracks[n-1].task.mainCategory }}</span></span>
                                                 </div>
                                             </div>
                                         </div>
@@ -201,14 +201,15 @@
                                                 <div class="w-[3px] rounded-full shrink-0" :class="getContractorColor(task.contractor)"></div>
                                                 <div class="min-w-0 flex-grow">
                                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                                        <span class="text-[16px] font-bold text-stone-900 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
+                                                        <span class="text-[16px] font-bold text-stone-900 leading-tight">{{ task.contractor || '未指定' }}</span>
+                                                        <span class="text-[15px] text-stone-700 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
                                                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded" :class="siteBadgeClass(task.site)">{{ task.site }}</span>
                                                         <span v-if="task.isSuspended" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600">停工</span>
                                                         <span v-else-if="task.isCompleted" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">已完工</span>
                                                         <span v-else-if="task.completedDays && task.completedDays.includes(selectedDate)" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">當天完工</span>
                                                     </div>
                                                     <div class="text-[12px] text-stone-500 mt-0.5 leading-snug">
-                                                        {{ task.contractor || '未指定' }} · <span v-for="(loc, li) in getLocations(task)" :key="li">{{ li ? '、' : '' }}{{ loc.phase }} {{ loc.building }} {{ loc.floor !== '無' ? loc.floor : '' }}</span>
+                                                        <span v-for="(loc, li) in getLocations(task)" :key="li">{{ li ? '、' : '' }}{{ loc.phase }} {{ loc.building }} {{ loc.floor !== '無' ? loc.floor : '' }}</span>
                                                     </div>
                                                     <div class="text-[11px] text-stone-400 tabular-nums mt-0.5">{{ formatDateWithDay(task.startDate) }}<template v-if="task.startDate !== task.endDate"> – {{ formatDateWithDay(task.endDate) }}</template></div>
 
