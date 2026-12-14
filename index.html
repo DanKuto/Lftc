@@ -10,6 +10,22 @@
     <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'] } } } };</script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <style>
+        /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成低彩度的淡色 */
+        .cbg-red-500 { background-color: #dba19c; }
+        .cbg-rose-500 { background-color: #dca6b3; }
+        .cbg-pink-400 { background-color: #e6bccd; }
+        .cbg-orange-400 { background-color: #e8be96; }
+        .cbg-yellow-600 { background-color: #cdb682; }
+        .cbg-yellow-400 { background-color: #ead99c; }
+        .cbg-lime-500 { background-color: #c2d496; }
+        .cbg-green-700 { background-color: #93b89e; }
+        .cbg-teal-500 { background-color: #94c6ba; }
+        .cbg-cyan-600 { background-color: #92bcc8; }
+        .cbg-sky-500 { background-color: #a3c6df; }
+        .cbg-blue-600 { background-color: #9fb1da; }
+        .cbg-indigo-600 { background-color: #b0acda; }
+        .cbg-purple-600 { background-color: #c1a9d4; }
+        .cbg-slate-400 { background-color: #bcc0c5; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .highlight-flash { animation: flash 1.5s ease-out; }
@@ -301,7 +317,7 @@
                                     <div class="flex justify-between items-start">
                                         <div class="flex flex-col items-stretch w-max">
                                             <span class="self-start mb-1.5 text-[11px] font-bold px-2 py-0.5 rounded" :class="siteBadgeClass(task.site)">{{ task.site }}</span>
-                                            <div class="py-1.5 px-3 rounded-lg text-white text-[17px] font-bold tracking-widest leading-none shadow-sm text-center" :class="getContractorColor(task.contractor)">
+                                            <div class="py-1.5 px-3 rounded-lg text-stone-800 text-[17px] font-bold tracking-widest leading-none shadow-sm text-center" :class="getContractorColor(task.contractor)">
                                                 {{ formatContractorName(task.contractor) }}
                                             </div>
                                             
@@ -402,7 +418,7 @@
                                 <div class="flex justify-between items-start">
                                     <div class="flex flex-col items-stretch w-max">
                                         <span class="self-start mb-1.5 text-[11px] font-bold px-2 py-0.5 rounded" :class="siteBadgeClass(task.site)">{{ task.site }}</span>
-                                        <div class="py-1.5 px-3 rounded-lg text-white text-[17px] font-bold tracking-widest leading-none shadow-sm flex justify-center items-center text-center" :class="getContractorColor(task.contractor)">
+                                        <div class="py-1.5 px-3 rounded-lg text-stone-800 text-[17px] font-bold tracking-widest leading-none shadow-sm flex justify-center items-center text-center" :class="getContractorColor(task.contractor)">
                                             {{ formatContractorName(task.contractor) }}
                                             <span v-if="task.isSuspended" class="text-[13px] font-normal ml-1">(停工)</span>
                                             <span v-else class="text-[13px] font-normal ml-1">(完工)</span>
@@ -659,7 +675,7 @@
                         <div class="text-[11px] font-bold text-stone-500 mb-1.5">行事曆顯示顏色</div>
                         <div class="grid grid-cols-7 gap-2">
                             <button v-for="c in COLOR_PALETTE" :key="c" type="button" @click="managerForm.color = c" :title="c"
-                                    class="h-8 rounded-md transition-all" :class="[c, managerForm.color === c ? 'ring-2 ring-offset-2 ring-stone-800 scale-105' : '']"></button>
+                                    class="h-8 rounded-md transition-all" :class="[mutedColor(c), managerForm.color === c ? 'ring-2 ring-offset-2 ring-stone-800 scale-105' : '']"></button>
                         </div>
                     </div>
                     <div v-if="managerForm.error" class="text-xs text-red-500 font-bold mb-2">⚠️ {{ managerForm.error }}</div>
@@ -671,7 +687,7 @@
                 <div class="overflow-y-auto flex-grow space-y-1.5">
                     <template v-if="managerPanel === 'contractor'">
                         <div v-for="c in settings.contractors" :key="c.name" class="flex items-center justify-between bg-white border border-stone-200 rounded-xl px-3 py-2">
-                            <span class="text-white text-sm font-bold px-3 py-1 rounded" :class="c.color">{{ c.name }}</span>
+                            <span class="text-stone-800 text-sm font-bold px-3 py-1 rounded" :class="mutedColor(c.color)">{{ c.name }}</span>
                             <button type="button" @click="removeListItem(c.name)" :disabled="isSavingSettings" class="text-xs font-bold text-red-500 bg-white border border-red-200 rounded-md px-2.5 py-1 hover:bg-red-50 disabled:opacity-50">刪除</button>
                         </div>
                     </template>
@@ -1181,7 +1197,7 @@
 
                                 // 跨天工項：包商顏色色條；單天工項：包商色點＋工項名稱
                                 if (isMulti) {
-                                    classes += this.getContractorColor(task.contractor) + ' text-white font-bold px-1.5 ';
+                                    classes += this.getContractorColor(task.contractor) + ' text-stone-800 font-bold px-1.5 ';
                                     if (dateStr === task.startDate) classes += 'rounded-l-[4px] left-[2px] right-0';
                                     else if (dateStr === task.endDate) classes += 'rounded-r-[4px] right-[2px] left-0';
                                     else classes += 'rounded-none left-0 right-0';
@@ -1452,7 +1468,11 @@
                 },
                 isTaskCompleted(task) { return task.isCompleted || task.isSuspended || task.endDate < this.todayStr; },
                 getContractorColor(contractor) {
-                    let name = (contractor || '').trim(); return this.contractorColorMap[name] || 'bg-slate-400';
+                    let name = (contractor || '').trim(); return this.mutedColor(this.contractorColorMap[name] || 'bg-slate-400');
+                },
+                mutedColor(cls) {
+                    // 只在顯示時調淡，資料庫裡的設定不動
+                    return (COLOR_PALETTE.includes(cls) || cls === 'bg-slate-400') ? 'c' + cls : cls;
                 },
                 getLocations(task) { return task.locations || [{ phase: '廠區', building: task.building, floor: task.floor }]; },
                 expandHistory() {
