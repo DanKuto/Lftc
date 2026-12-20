@@ -3,7 +3,8 @@ import { skyState, sunAt, moonAt, contrast, KINDS, describeCode, TAIWAN } from '
 import { HOLIDAYS, holidayName } from './holidays.js';
 
 const tw = s => new Date(s + '+08:00');
-assert.equal(holidayName('2026-12-25'), '行憲紀念');
+assert.equal(holidayName('2026-12-25'), '行憲日');
+assert.ok(Object.values(HOLIDAYS).flatMap(Object.values).every(name => name.length <= 3), '放假名稱最多三個字，不然星期日會被切到');
 assert.equal(holidayName('2026-12-24'), undefined);
 assert.ok(HOLIDAYS[new Date().getFullYear()], '今年的放假日還沒補進 holidays.js');
 // 美國海軍天文台（aa.usno.navy.mil，2026-12-20 查）北緯 23.9、東經 120.7 的時刻，誤差容許 4 分鐘
