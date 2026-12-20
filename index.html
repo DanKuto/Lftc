@@ -57,6 +57,8 @@
         input::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; }
         .calendar-track { height: 20px; position: relative; }
         .num { font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "Noto Sans TC", sans-serif; font-variant-numeric: lining-nums tabular-nums; }
+        .daynum { position: relative; isolation: isolate; margin-left: -1px; font-variant-numeric: lining-nums proportional-nums; }
+        .daynum.marked::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); border-radius: 50%; }
         .upright { writing-mode: vertical-rl; letter-spacing: .35em; }
         .panel-btn { height: 36px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; transition: transform .1s; }
         .panel-btn:active { transform: scale(0.95); }
@@ -181,8 +183,8 @@
             </div>
 
             <div class="px-2 mt-1 relative z-10">
-                <div class="grid grid-cols-7 text-center font-serif text-[12px] text-stone-500 mb-1.5 select-none">
-                    <div v-for="(w, wi) in weekdayLabels" :key="wi" :class="wi === 0 || wi === 6 ? 'text-stone-400' : ''">{{ w }}</div>
+                <div class="grid grid-cols-7 font-serif text-[12px] text-stone-500 mb-1.5 select-none">
+                    <div v-for="(w, wi) in weekdayLabels" :key="wi" class="pl-[10px]" :class="wi === 0 || wi === 6 ? 'text-stone-400' : ''">{{ w }}</div>
                 </div>
 
                 <div class="relative w-full overflow-hidden touch-pan-y" ref="calendarViewport"
@@ -200,9 +202,9 @@
                                          class="min-h-[80px] pt-1 pb-1.5 flex flex-col overflow-visible"
                                          :class="day.day ? 'cursor-pointer' : ''"
                                          @click="selectDay(day)">
-                                        <div v-if="day.day" class="flex justify-center mb-1">
-                                            <span class="num text-[18px] font-normal leading-none w-[30px] h-[30px] flex items-center justify-center rounded-full pointer-events-none transition-colors"
-                                                  :class="isToday(day.dateStr) ? 'bg-seal text-sheet' : (selectedDate === day.dateStr ? 'bg-stone-200 text-stone-900' : (day.holiday ? 'text-seal' : day.isWeekend ? 'text-stone-400' : 'text-stone-900'))">{{ day.day }}</span>
+                                        <div v-if="day.day" class="flex items-center h-[30px] pl-[10px] mb-1">
+                                            <span class="daynum num text-[18px] font-normal leading-none pointer-events-none"
+                                                  :class="isToday(day.dateStr) ? 'marked before:bg-seal text-sheet' : (selectedDate === day.dateStr ? 'marked before:bg-stone-200 text-stone-900' : (day.holiday ? 'text-seal' : day.isWeekend ? 'text-stone-400' : 'text-stone-900'))">{{ day.day }}</span>
                                         </div>
 
                                         <div class="flex flex-col relative w-full" :style="{ minHeight: trackRooms[mIndex][wIndex] * 20 + 'px' }">
