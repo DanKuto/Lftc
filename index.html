@@ -207,8 +207,8 @@
 
                                         <div class="flex flex-col relative w-full" :style="{ minHeight: trackRooms[mIndex][wIndex] * 20 + 'px' }">
                                             <div v-for="n in (day.maxTrack >= 0 ? day.maxTrack + 1 : 0)" :key="'track-'+(n-1)" class="calendar-track w-full">
-                                                <div v-if="n === 1 && day.holiday" class="text-[11px] leading-[17px] font-medium text-seal text-center whitespace-nowrap pointer-events-none">{{ day.holiday }}</div>
-                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" class="absolute inset-x-0 top-0 h-[17px] flex items-center justify-center gap-[3px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
+                                                <div v-if="n === 1 && day.holiday" class="text-[11px] leading-[17px] font-medium text-seal pl-[10px] whitespace-nowrap pointer-events-none">{{ day.holiday }}</div>
+                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" class="absolute left-[2px] -right-1 top-0 h-[17px] flex items-center gap-[2px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
                                                      :class="day.tracks[n-1].isDone ? 'text-stone-400' : 'text-stone-800'">
                                                     <span class="cline w-[6px] h-[6px] rounded-full shrink-0" :class="[getContractorColor(day.tracks[n-1].task.contractor), day.tracks[n-1].isDone ? 'opacity-60' : '']"></span>{{ day.tracks[n-1].task.contractor || '未指定' }}
                                                 </div>
@@ -1051,7 +1051,7 @@
                                 const classes = [
                                     this.getContractorColor(task.contractor), isDone ? 'cdone' : '',
                                     opensSegment ? 'rounded-l-full left-[2px]' : 'left-0', closesSegment ? 'rounded-r-full right-[2px]' : '-right-px',
-                                    opensSegment && closesSegment ? 'justify-center' : 'pl-2'
+                                    'pl-2'
                                 ].join(' ');
                                 dayData.tracks[idx] = { task, spanDays, isDone, isMulti: task.startDate !== task.endDate, _calendarClasses: classes, isTextVisible };
                             }
