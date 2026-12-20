@@ -1077,28 +1077,14 @@
                     let monthKey = `${year}-${mStr}`;
                     if (this.loadedMonths.includes(monthKey)) return;
                     
-                    const today = new Date();
-                    const cutoffDate = new Date();
-                    cutoffDate.setDate(cutoffDate.getDate() - 60);
-                    const cutoffStr = cutoffDate.toISOString().split('T')[0];
-
                     let startStr = `${year}-${mStr}-01`;
                     let lastDay = new Date(year, month + 1, 0).getDate();
                     let endStr = `${year}-${mStr}-${lastDay}`;
 
-                    if (endStr < cutoffStr) {
-                        this.tasksByMonth[monthKey] = [];
-                        this.tasksByMonth = { ...this.tasksByMonth };
-                        this.loadedMonths.push(monthKey);
-                        return;
-                    }
-
-                    let queryStartStr = startStr < cutoffStr ? cutoffStr : startStr;
-
                     this.isLoadingHistory = true;
                     try {
                         const snapshots = await Promise.all(SITES.map(site => {
-                            const q = query(collection(db, SITE_COLLECTIONS[site]), where("endDate", ">=", queryStartStr), where("endDate", "<=", endStr));
+                            const q = query(collection(db, SITE_COLLECTIONS[site]), where("endDate", ">=", startStr), where("endDate", "<=", endStr));
                             return getDocs(q).then(snapshot => ({ site, snapshot }));
                         }));
                         let monthData = [];
