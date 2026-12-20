@@ -7,6 +7,7 @@ bad() { echo "✗ $1"; fail=1; }
 grep -q "tasks_F22" index.html && bad "index.html 不能再用舊集合 tasks_F22"
 grep -q "console.log" index.html && bad "index.html 不能留 console.log"
 grep -Eq "setTimeout\([^)]*,\s*0\s*\)" index.html && bad "index.html 不能用 setTimeout(…, 0) 補丁"
+grep -q "location.hostname === 'dankuto.github.io'" index.html || bad "GitHub Pages 舊網址要轉到正式網址（那邊查不到天氣）"
 grep -q "cutoff" index.html && bad "讀取工項不能有天數限制，舊月份也要看得到"
 grep -q "firebase" F25/index.html && bad "F25/index.html 只能是轉址頁，整合版只放在根目錄 index.html"
 grep -q "site=F25" F25/index.html || bad "F25/index.html 要轉到 ../?site=F25"

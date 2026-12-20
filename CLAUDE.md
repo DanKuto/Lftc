@@ -4,6 +4,7 @@ AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（
 
 ## 部署
 - GitHub `DanKuto/Lftc` 的 `main` 一 push，Vercel 專案 `lftc` 就自動部署到正式網址 https://lftc-three.vercel.app/ 。
+- GitHub Pages（https://dankuto.github.io/Lftc/）也會跟著 `main` 更新，但不能執行 `/api/weather`，所以 `index.html` 開頭會把它轉到正式網址。
 - 改動先在本機測（`python3 -m http.server 8767 --bind 127.0.0.1`，開 `http://127.0.0.1:8767/`），使用者確認後才 commit、push。
 - commit 前先跑 `./check.sh`，失敗就修到通過。
 - 使用者有時會直接在 GitHub 網頁上改檔案，動手前先 `git fetch` 確認有沒有落後。
