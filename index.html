@@ -93,7 +93,7 @@
                     <h1 class="num text-[118px] font-extralight leading-[0.8] tracking-[-0.05em]" :aria-label="(currentMonth + 1) + '月'">{{ currentMonth + 1 }}</h1>
                     <div class="upright font-serif text-[13px] leading-none">{{ monthName }}</div>
                 </div>
-                <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-[#fffaf2] [text-shadow:none]" id="weather">
+                <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-stone-900 [text-shadow:none]" id="weather">
                     <template v-if="weather">
                         <div class="flex items-baseline gap-2 whitespace-nowrap"><span class="num text-[26px] font-normal leading-none">{{ weather.temp }}°</span><span class="text-[15px] font-medium">{{ weather.label }}</span><span class="text-[12px] tabular-nums">{{ weather.min }}–{{ weather.max }}°</span></div>
                         <div class="flex items-baseline gap-1.5 whitespace-nowrap"><span class="text-[14px] font-medium">降雨機率</span><span class="num text-[26px] font-semibold leading-none">{{ weather.rainChance }}<span class="text-[17px]">%</span></span></div>
@@ -208,7 +208,11 @@
                                         <div class="flex flex-col relative w-full" :style="{ minHeight: trackRooms[mIndex][wIndex] * 20 + 'px' }">
                                             <div v-for="n in (day.maxTrack >= 0 ? day.maxTrack + 1 : 0)" :key="'track-'+(n-1)" class="calendar-track w-full">
                                                 <div v-if="n === 1 && day.holiday" class="text-[11px] leading-[17px] font-medium text-seal text-center whitespace-nowrap pointer-events-none">{{ day.holiday }}</div>
-                                                <div v-if="day.tracks[n-1]"
+                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" class="absolute inset-x-0 top-0 h-[17px] flex items-center justify-center gap-[3px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
+                                                     :class="day.tracks[n-1].isDone ? 'text-stone-400' : 'text-stone-800'">
+                                                    <span class="cline w-[6px] h-[6px] rounded-full shrink-0" :class="[getContractorColor(day.tracks[n-1].task.contractor), day.tracks[n-1].isDone ? 'opacity-60' : '']"></span>{{ day.tracks[n-1].task.contractor || '未指定' }}
+                                                </div>
+                                                <div v-else-if="day.tracks[n-1]"
                                                      class="text-[11px] leading-none whitespace-nowrap absolute top-0 bottom-[3px] flex items-center z-10 pointer-events-none"
                                                      :class="[day.tracks[n-1]._calendarClasses, day.tracks[n-1].isTextVisible ? '!z-20' : '']">
                                                     <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden whitespace-nowrap shrink-0 font-bold leading-[17px]"
@@ -520,6 +524,8 @@
         import { mountSky, STAGES } from './sky-scene.js';
         import { holidayName } from './holidays.js';
 
+        const pageColor = () => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().split(/\s+/).map(Number);
+
         const firebaseConfig = {
             apiKey: "AIzaSyBW2VjW1_mR7wbdAlAu3wTUOpHU6ZT62bo",
             authDomain: "lftc-b0e9b.firebaseapp.com",
@@ -589,6 +595,7 @@
                     config: CONFIG,
                     SITES, COLOR_PALETTE, STAGES,
                     skyStage: STAGES[0].value,
+                    paper: pageColor(),
                     showStages: false,
                     siteOptions: [{ value: 'all', label: '全部' }, ...SITES.map(s => ({ value: s, label: s }))],
                     siteFilter: ['all', ...SITES].includes(savedSite) ? savedSite : 'all',
@@ -643,7 +650,7 @@
             },
             computed: {
                 sky() {
-                    return skyState({ date: this.now, month: this.currentMonth, place: this.place || TAIWAN, kind: this.weather?.kind, wind: this.weather?.wind });
+                    return skyState({ date: this.now, paper: this.paper, place: this.place || TAIWAN, kind: this.weather?.kind, wind: this.weather?.wind });
                 },
                 monthName() { return MONTH_NAMES[this.currentMonth] + '月'; },
                 contractorNames() { return this.settings.contractors.map(c => c.name); },
@@ -776,6 +783,7 @@
 
                 this.loadSettings();
 
+                matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { this.paper = pageColor(); });
                 const painter = mountSky(this.$refs.skyCanvas, this.sky.scene, this.skyStage);
                 if (painter) {
                     this.$watch('sky', sky => painter.update(sky.scene));
@@ -1045,7 +1053,7 @@
                                     opensSegment ? 'rounded-l-full left-[2px]' : 'left-0', closesSegment ? 'rounded-r-full right-[2px]' : '-right-px',
                                     opensSegment && closesSegment ? 'justify-center' : 'pl-2'
                                 ].join(' ');
-                                dayData.tracks[idx] = { task, spanDays, _calendarClasses: classes, isTextVisible };
+                                dayData.tracks[idx] = { task, spanDays, isDone, isMulti: task.startDate !== task.endDate, _calendarClasses: classes, isTextVisible };
                             }
                         }
                         days.push(dayData);

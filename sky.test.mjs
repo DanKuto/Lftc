@@ -24,16 +24,14 @@ assert.ok(evening[0] > 0 && evening[1] < 0, '傍晚的眉月應該亮右下方')
 assert.ok(Math.abs(sunAt(tw('2026-06-21T12:00:00')).elevation - 89) < 2);
 assert.equal(describeCode(63).kind, 'rain');
 
-let low = { v: 99 }, strip = { v: 99 };
+let low = { v: 99 };
 for (const month of [0, 2, 5, 8, 11]) for (const kind in KINDS) for (let m = 0; m < 1440; m += 10) {
     const date = new Date(tw(`2026-${String(month + 1).padStart(2, '0')}-21T00:00:00`).getTime() + m * 60000);
-    const r = skyState({ date, month, kind, place: TAIWAN });
+    const r = skyState({ date, kind, place: TAIWAN });
     assert.ok(Object.values(r.scene).flat().every(Number.isFinite), `${month} ${kind} ${m}`);
-    const v = Math.min(...r.samples.map(s => contrast(r.ink, s))), w = contrast('#fffaf2', r.front);
+    const v = Math.min(...r.samples.map(s => contrast(r.ink, s)));
     if (v < low.v) low = { v, month, kind, m };
-    if (w < strip.v) strip = { v: w, month, kind, m };
 }
-console.log('標題文字最低對比', low, '\n天氣文字最低對比', strip);
+console.log('標題文字最低對比', low);
 assert.ok(low.v >= 3, '標題文字和天空的對比不夠');
-assert.ok(strip.v >= 4.5, '天氣文字和山的對比不夠');
 console.log('✓ sky 測試通過');

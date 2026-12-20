@@ -26,7 +26,8 @@ precision highp float;
 out vec4 outColor;
 flat in vec2 sun, moon;
 uniform vec2 res;
-uniform vec3 sunSpot, moonSpot, moonLight;
+uniform vec3 sunSpot, moonSpot, moonLight, paper;
+uniform vec2 moonNorth;
 uniform float time, sunUp, moonUp, night, elevation, clear, cover, gloom, rain, snow, fog, storm, wind;
 vec2 key;
 uniform vec3 top, bottom, sunColor, back, middle, front;
@@ -41,13 +42,30 @@ float cloudField(vec2 p) {
 
 vec3 stars(vec2 p) {
     vec3 c = vec3(0.);
-    for (int i = 0; i < 2; i++) {
-        float s = i == 0 ? 34. : 70.; vec2 g = p * s, id = floor(g), f = fract(g) - .5; float h = hash(id + float(i) * 17.);
-        if (h > .86) { vec2 o = (vec2(hash(id + 3.), hash(id + 8.)) - .5) * .6; float d = length(f - o) / (i == 0 ? 1. : 1.25);
-            c += mix(vec3(.75, .85, 1.), vec3(1., .9, .75), hash(id + 5.)) * smoothstep(.09, .0, d) * (.45 + .55 * hash(id + 1.)) * (.8 + .2 * sin(time * (1. + h * 2.) + h * 60.)); }
+    for (int i = 0; i < 3; i++) {
+        float s = i == 0 ? 13. : i == 1 ? 34. : 74.; vec2 g = p * s + float(i) * 5.3, id = floor(g), f = fract(g) - .5; float h = hash(id + float(i) * 17.), big = pow(hash(id + 1.), 4.);
+        if (h > (i == 0 ? .55 : .68)) {
+            float d = length(f - (vec2(hash(id + 3.), hash(id + 8.)) - .5) * .7) / s, size = i == 0 ? mix(.0022, .0034, big) : i == 1 ? .0019 : .0015;
+            float shine = exp(-d * d / (size * size)) * (i == 0 ? .85 + .5 * big : i == 1 ? .7 : .42) + (i == 0 ? exp(-d * 190.) * .3 * big : 0.);
+            c += mix(vec3(.72, .83, 1.), vec3(1., .88, .7), hash(id + 5.)) * shine * (.78 + .22 * sin(time * (.8 + h * 2.2) + h * 60.));
+        }
     }
     float band = exp(-pow((p.y - .95 + (p.x - .7) * .45) * 4.2, 2.));
     return c + band * vec3(.16, .17, .26) * pow(fbm(p * 5. + 4.), 1.6) * 1.5;
+}
+
+float sea(vec2 m, float x, float y, float rx, float ry) { return smoothstep(1.65, .3, length((m - vec2(x, y)) / vec2(rx, ry))); }
+float crater(vec2 m, float x, float y, float size) { float d = length(m - vec2(x, y)); return exp(-d * d / (size * size)); }
+
+// 月球正面：依實際位置畫月海，加上第谷、哥白尼等亮坑和輻射紋；y 朝月球北方
+float moonface(vec2 m) {
+    vec2 w = m + (vec2(fbm(m * 5. + 3.), fbm(m * 5. + 19.)) - .5) * .34;
+    float dark = max(max(max(sea(w, -.25, .52, .31, .27), sea(w, .28, .46, .17, .17)), max(sea(w, .46, .15, .23, .18), sea(w, .83, .29, .08, .11))), max(max(sea(w, .73, -.08, .13, .2), sea(w, .54, -.27, .1, .11)), sea(w, -.68, .18, .24, .46)));
+    dark = max(dark, max(max(sea(w, -.58, -.41, .11, .12), sea(w, -.25, -.34, .22, .17)), max(max(sea(w, -.4, -.13, .16, .12), sea(w, .06, .23, .1, .08)), sea(w, 0., .83, .42, .05) * .6)));
+    vec2 t = m - vec2(-.14, -.68); float far = length(t), rays = pow(noise(vec2(atan(t.y, t.x) * 5.5, 2.)), 3.) * exp(-far * 1.5) * smoothstep(.04, .12, far);
+    float bright = crater(m, -.14, -.68, .05) * .3 + crater(m, -.33, .17, .05) * .3 + crater(m, -.6, .14, .035) * .25 + crater(m, -.67, .4, .03) * .35 + rays * .4;
+    float rough = (fbm(m * 9.) - .5) * .2 + (ridged(m * 8. + 4.) - .6) * .08;
+    return clamp(.97 + rough - dark * (.3 + .1 * fbm(m * 6.)) + bright * .7, .3, 1.12);
 }
 
 vec3 land(vec3 base, vec2 p, float h, float i, vec3 haze, vec3 light) {
@@ -79,19 +97,26 @@ void main() {
     float flashTime = mod(time + 1.2, 9.), flash = storm * exp(-max(flashTime - 1., 0.) * 3.5) * step(1., flashTime);
     vec3 light = mix(mix(vec3(1.28, 1.24, 1.16), vec3(1.45, 1.05, .78), warm), vec3(.62, .74, 1.), night);
 
-    sky += sunColor * (exp(-d * 4.6) * .42 + exp(-d * 1.5) * (.1 + .14 * warm)) * clear * day;
-    float disc = smoothstep(sunSpot.z, sunSpot.z - .004, d) * sunUp;
-    sky = mix(sky, mix(sunColor * 1.04, sunColor * .6 + vec3(.5, .42, .28), smoothstep(sunSpot.z * 1.2, -.02, d) * .75), disc * clear);
+    float height = smoothstep(4., 28., elevation), low = 1. - height; vec2 ray = p - sun;
+    float spokes = pow(.5 + .5 * sin(atan(ray.y, ray.x) * 9. + noise(vec2(atan(ray.y, ray.x) * 3., time * .05)) * 5.), 2.), rim = max(d - sunSpot.z * .85, 0.);
+    float shine = exp(-d * 1.6) * (.1 + .22 * warm) * day + exp(-d * 5.) * mix(.5, .3, height) * day + (exp(-rim * 17.) * .62 + exp(-rim * 7.) * (.12 + .16 * spokes) * height) * sunUp;
+    sky = 1. - (1. - min(sky, 1.)) * (1. - min(sunColor * shine * clear, 1.));
+    float across = length(ray * vec2(1., 1. + .1 * low)) / sunSpot.z, disc = smoothstep(1., mix(.86, .97, low), across) * sunUp * clear;
+    vec3 setting = mix(sunColor * vec3(.96, .72, .62), sunColor * vec3(1.05, 1.12, 1.1) + vec3(0., .06, .03), smoothstep(-.9, .9, ray.y / sunSpot.z));
+    vec3 shining = mix(vec3(1.), vec3(1., .985, .9), across * across);
+    sky = mix(sky, mix(setting * (1.04 - .12 * across * across), shining, height), disc);
     vec3 bare = sky;
-    sky += stars(p) * smoothstep(.3, .62, p.y) * smoothstep(.35, 1., night) * clear;
+    sky += stars(p) * smoothstep(.36, .5, p.y) * smoothstep(.3, .95, night) * clear;
     if (moonUp > .5) {
         vec2 m = (p - moon) / moonSpot.z; float r = dot(m, m), far = length(p - moon), full = .5 + .5 * moonLight.z;
         sky += vec3(.5, .56, .72) * (exp(-far * 8.) * .3 + exp(-far * 2.6) * .13) * full * night * clear;
         if (r < 1.) {
-            float lit = smoothstep(-.06, .22, dot(vec3(m, sqrt(1. - r)), moonLight));
-            float maria = smoothstep(.42, .66, fbm(m * 1.7 + 12.)) * .3 + fbm(m * 7.) * .16;
-            vec3 face = mix(bare + .035 * night, mix(bare, vec3(1., .965, .87) * (1.08 - maria), mix(.72, 1., night)), lit);
-            sky = mix(sky, face, smoothstep(1., .9, r) * clear);
+            vec2 face2 = vec2(dot(m, vec2(moonNorth.y, -moonNorth.x)), dot(m, moonNorth));
+            float ground = moonface(face2), bump = (fbm(face2 * 13.) - .5) * .22, slope = dot(vec3(m, sqrt(1. - r)), moonLight);
+            float lit = smoothstep(-.02, .2, slope + bump * smoothstep(.6, .0, slope)) * mix(.82, 1., smoothstep(0., .6, slope));
+            vec3 tint = mix(vec3(1., .74, .46), vec3(1., .975, .92), smoothstep(.12, .5, moonSpot.y));
+            vec3 face = mix(bare + (.02 + .035 * ground) * night, mix(bare + .28 * ground * (1. - bare), tint * ground, mix(.35, 1., night)), lit);
+            sky = mix(sky, face, smoothstep(1., .95, r) * clear);
         }
     }
 
@@ -130,8 +155,9 @@ void main() {
 
     if (rain > 0.) col += mix(vec3(.85, .9, .95), vec3(.42, .5, .62), night) * (rainLayer(p, 1., 5.2) * .34 + rainLayer(p + 3., 1.7, 6.6) * .22 + rainLayer(p + 7., 2.7, 8.) * .13) * smoothstep(.1, .3, p.y);
     if (snow > 0.) col = mix(col, mix(vec3(1.), vec3(.7, .76, .88), night), min(1., snowLayer(p, 13., .07) * .95 + snowLayer(p + 5., 24., .05) * .75 + snowLayer(p + 9., 42., .035) * .5));
-    col = mix(col, front * mix(.42, .2, night), smoothstep(.235, .1, p.y) * .9);
+    float mist = smoothstep(mix(.33, .26, night), .15, p.y + (drift - .5) * .07 * smoothstep(.12, .2, p.y));
     col += (hash(gl_FragCoord.xy + fract(time)) - .5) * .022;
+    col = mix(clamp(col, 0., 1.), paper, mist);
     outColor = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
