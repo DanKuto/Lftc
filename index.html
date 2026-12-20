@@ -10,12 +10,16 @@
     <script>tailwind.config = { theme: { extend: {
         fontFamily: { sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'], serif: ['"Noto Serif TC"', 'serif'], num: ['"Cormorant Garamond"', '"Noto Serif TC"', 'serif'] },
         colors: {
-            paper: '#f8f4ec', sheet: '#fffdf8', seal: '#b5452d',
-            stone: { 50: '#faf7f0', 100: '#f1ebdf', 200: '#e9e2d5', 300: '#cfc6b7', 400: '#8a8175', 500: '#756c60', 600: '#5c544a', 700: '#453f38', 800: '#332e29', 900: '#2b2723' }
+            ...Object.fromEntries(['paper', 'sheet', 'seal'].map(name => [name, `rgb(var(--${name}) / <alpha-value>)`])),
+            stone: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map(step => [step, `rgb(var(--stone-${step}) / <alpha-value>)`]))
         }
     } } };</script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <meta name="theme-color" content="#f8f4ec" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
     <style>
+        :root { color-scheme: light dark; --paper: 248 244 236; --sheet: 255 253 248; --seal: 181 69 45; --stone-50: 250 247 240; --stone-100: 241 235 223; --stone-200: 233 226 213; --stone-300: 207 198 183; --stone-400: 138 129 117; --stone-500: 117 108 96; --stone-600: 92 84 74; --stone-700: 69 63 56; --stone-800: 51 46 41; --stone-900: 43 39 35; }
+        @media (prefers-color-scheme: dark) { :root { --paper: 23 21 19; --sheet: 33 30 27; --seal: 236 138 114; --stone-50: 28 25 23; --stone-100: 44 40 36; --stone-200: 56 51 46; --stone-300: 84 77 69; --stone-400: 150 141 129; --stone-500: 171 162 149; --stone-600: 194 185 173; --stone-700: 213 205 194; --stone-800: 229 222 212; --stone-900: 243 237 227; } }
         /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成淡底＋同色系深字 */
         .cbg-red-500 { --pale: #f0cdc6; --deep: #8c3224; }
         .cbg-rose-500 { --pale: #f0cfd6; --deep: #8a3350; }
@@ -34,7 +38,11 @@
         .cbg-slate-400 { --pale: #dddfe0; --deep: #4c5256; }
         [class*="cbg-"] { background-color: var(--pale); color: var(--deep); }
         .cline[class*="cbg-"] { background-color: color-mix(in srgb, var(--pale) 45%, var(--deep)); }
-        .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--pale) 55%, #f8f4ec); color: color-mix(in srgb, var(--deep) 72%, #f8f4ec); }
+        .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--pale) 55%, rgb(var(--paper))); color: color-mix(in srgb, var(--deep) 72%, rgb(var(--paper))); }
+        @media (prefers-color-scheme: dark) {
+            [class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 88%, rgb(var(--paper))); color: var(--pale); }
+            .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 45%, rgb(var(--paper))); color: color-mix(in srgb, var(--pale) 68%, rgb(var(--paper))); }
+        }
         .cnum[class*="cbg-"] { background-color: transparent; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -87,8 +95,8 @@
                 </div>
                 <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-[#fffaf2] [text-shadow:none]" id="weather">
                     <template v-if="weather">
-                        <div class="flex items-baseline gap-2 whitespace-nowrap"><span class="num text-[30px] leading-none">{{ weather.temp }}°</span><span class="text-[14px] font-medium">{{ weather.label }}</span></div>
-                        <div class="text-[12px] tabular-nums whitespace-nowrap">{{ weather.min }}–{{ weather.max }}°　降雨機率 {{ weather.rainChance }}%</div>
+                        <div class="flex items-baseline gap-2 whitespace-nowrap"><span class="num text-[32px] font-medium leading-none">{{ weather.temp }}°</span><span class="text-[15px] font-medium">{{ weather.label }}</span><span class="text-[12px] tabular-nums">{{ weather.min }}–{{ weather.max }}°</span></div>
+                        <div class="flex items-baseline gap-1.5 whitespace-nowrap"><span class="text-[14px] font-medium">降雨機率</span><span class="num text-[30px] font-semibold leading-none">{{ weather.rainChance }}<span class="text-[20px]">%</span></span></div>
                     </template>
                     <span v-else-if="weatherStatus === 'loading'" class="text-[12px]">正在查你所在位置的天氣</span>
                     <button v-else @click="refreshWeather" class="h-full text-[12px] underline underline-offset-4">{{ weatherStatus === 'denied' ? '沒有定位權限，允許後點這裡重試' : '查不到天氣，點這裡重試' }}</button>
@@ -104,7 +112,7 @@
                         </button>
                     </div>
                     <div class="flex">
-                        <button v-if="user" @click="showStages = !showStages" class="h-11 px-2 text-[13px] text-stone-600 hover:text-stone-900 active:scale-95 transition" :aria-expanded="showStages">廠房外觀</button>
+                        <button v-if="user" @click="showStages = !showStages" class="h-11 px-2 text-[13px] text-stone-600 hover:text-stone-900 active:scale-95 transition" :aria-expanded="showStages" aria-controls="stage-picker"><span class="flex items-center gap-1.5">廠房<svg width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="showStages ? 'rotate-180' : ''"><path d="M1 1l4 4 4-4"/></svg></span></button>
                         <button @click="executeSwipeAnimation(-1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="上個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L2 9l6 7"/></svg></button>
                         <button @click="executeSwipeAnimation(1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="下個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 7-6 7"/></svg></button>
                     </div>
@@ -117,7 +125,7 @@
 
                 <div v-show="showFilters" class="mt-2 mb-4 bg-sheet rounded-2xl border border-stone-200 p-3 space-y-3" id="filter-panel">
                     <div class="flex justify-between items-center">
-                        <span class="font-bold text-stone-800 text-sm">搜尋與篩選 <span v-if="hasActiveFilters" class="ml-1 bg-stone-900 text-white px-2 py-0.5 rounded-full text-[10px] font-normal">已套用</span></span>
+                        <span class="font-bold text-stone-800 text-sm">搜尋與篩選 <span v-if="hasActiveFilters" class="ml-1 bg-stone-900 text-paper px-2 py-0.5 rounded-full text-[10px] font-normal">已套用</span></span>
                         <button @click="showFilters = false" class="text-stone-400 text-xs hover:text-stone-700">收起 ▲</button>
                     </div>
                         <input type="text" v-model="filters.keyword" @keyup.enter="applyFilters" placeholder="輸入關鍵字後點擊搜尋..." class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2.5 text-xs shadow-inner focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
@@ -153,19 +161,19 @@
                                     <button v-if="filters.startDate || filters.endDate" @click="filters.startDate=''; filters.endDate=''" class="text-stone-400 hover:text-seal font-normal px-1" title="清除日期">✕ 清除</button>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <input type="date" v-model="filters.startDate" class="w-full bg-white border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
+                                    <input type="date" v-model="filters.startDate" class="w-full bg-sheet border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
                                     <span class="text-stone-400 font-normal text-[10px]">至</span>
-                                    <input type="date" v-model="filters.endDate" class="w-full bg-white border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
+                                    <input type="date" v-model="filters.endDate" class="w-full bg-sheet border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
                                 </div>
                             </div>
                         </div>
                         
                         <div class="flex gap-2 pt-2 border-t border-stone-100">
                             <button @click="resetFilters" class="w-1/5 shrink-0 bg-stone-100 text-stone-600 py-2 rounded-lg font-normal text-xs hover:bg-stone-200 active:scale-95 transition-all">重置</button>
-                            <button @click="applyFilters" class="w-2/5 bg-stone-900 text-white py-2 rounded-lg font-bold text-xs hover:bg-stone-700 flex items-center justify-center active:scale-95 transition-all">
+                            <button @click="applyFilters" class="w-2/5 bg-stone-900 text-paper py-2 rounded-lg font-bold text-xs hover:bg-stone-700 flex items-center justify-center active:scale-95 transition-all">
                                 執行搜尋
                             </button>
-                            <button @click="exportExcel" class="w-2/5 bg-white border border-stone-900 text-stone-900 py-2 rounded-lg font-bold text-xs hover:bg-stone-50 flex items-center justify-center active:scale-95 transition-all">
+                            <button @click="exportExcel" class="w-2/5 bg-sheet border border-stone-900 text-stone-900 py-2 rounded-lg font-bold text-xs hover:bg-stone-50 flex items-center justify-center active:scale-95 transition-all">
                                 匯出EXCEL
                             </button>
                         </div>
@@ -307,7 +315,7 @@
 
         <button v-if="user" @click="openNewModal" class="fixed bottom-6 right-6 w-14 h-14 bg-stone-900 text-paper rounded-full shadow-[0_12px_24px_-10px_rgba(43,39,35,0.6)] flex items-center justify-center text-3xl font-light z-40 hover:bg-stone-700 hover:scale-105 transition-all"> + </button>
 
-        <div v-if="showLoginModal" class="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        <div v-if="showLoginModal" class="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div class="bg-sheet w-full max-w-sm rounded-3xl p-6 shadow-2xl">
                 <h2 class="font-serif text-xl font-bold text-stone-800 mb-4">管理員登入</h2>
                 <form @submit.prevent="handleLogin" class="space-y-4">
@@ -324,7 +332,7 @@
                     </div>
                     <div class="flex gap-3 pt-2">
                         <button type="button" @click="showLoginModal = false" class="w-1/3 bg-stone-100 text-stone-600 font-bold py-3 rounded-xl hover:bg-stone-200 transition-colors">取消</button>
-                        <button type="submit" class="w-2/3 bg-stone-900 text-white font-bold py-3 rounded-xl hover:bg-stone-700 active:scale-95 transition-all" :disabled="isLoggingIn">
+                        <button type="submit" class="w-2/3 bg-stone-900 text-paper font-bold py-3 rounded-xl hover:bg-stone-700 active:scale-95 transition-all" :disabled="isLoggingIn">
                             {{ isLoggingIn ? '驗證中...' : '登入系統' }}
                         </button>
                     </div>
@@ -332,7 +340,7 @@
             </div>
         </div>
 
-        <div v-if="showModal" class="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-end z-50">
+        <div v-if="showModal" class="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-end z-50">
             <div class="bg-sheet w-full max-w-md mx-auto rounded-t-3xl p-6 max-h-[90vh] overflow-y-auto">
                 <div class="flex justify-between items-center mb-6">
                     <h2 class="font-serif text-xl font-bold text-stone-800">{{ editingTaskId ? '修改排程' : '排定新工項' }}</h2>
@@ -359,11 +367,11 @@
                         <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">施工地點</label>
                         <div class="flex gap-2 mb-3" id="form-site">
                             <label v-for="site in SITES" :key="site" class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 cursor-pointer font-bold text-sm transition-colors"
-                                   :class="newTask.site === site ? 'border-stone-900 bg-stone-900 text-white shadow-sm' : 'border-stone-200 bg-white text-stone-600'">
-                                <input type="checkbox" :checked="newTask.site === site" @change="newTask.site = site" class="w-4 h-4 accent-white"> {{ site }}
+                                   :class="newTask.site === site ? 'border-stone-900 bg-stone-900 text-paper shadow-sm' : 'border-stone-200 bg-sheet text-stone-600'">
+                                <input type="checkbox" :checked="newTask.site === site" @change="newTask.site = site" class="w-4 h-4 accent-paper"> {{ site }}
                             </label>
                         </div>
-                        <div v-for="(loc, index) in newTask.locations" :key="index" class="mb-3 p-3 bg-white rounded-xl shadow-sm border border-stone-200">
+                        <div v-for="(loc, index) in newTask.locations" :key="index" class="mb-3 p-3 bg-sheet rounded-xl shadow-sm border border-stone-200">
                             <div class="flex justify-between items-center mb-3 pb-2 border-b border-stone-100">
                                 <div class="flex space-x-6">
                                     <label class="flex items-center text-sm font-bold text-stone-700 cursor-pointer">
@@ -396,7 +404,7 @@
                             <label class="block text-xs font-bold text-stone-700">負責班組 / 包商</label>
                             <button type="button" @click="openManager('contractor')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200">＋ 新增／刪除包商</button>
                         </div>
-                        <select v-model="newTask.contractor" required class="w-full bg-white border border-stone-200 rounded-xl p-3 text-base mb-3 shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
+                        <select v-model="newTask.contractor" required class="w-full bg-sheet border border-stone-200 rounded-xl p-3 text-base mb-3 shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
                             <option value="" disabled>請選擇負責班組 / 包商</option>
                             <option v-for="c in contractorNames" :key="c" :value="c">{{ c }}</option>
                         </select>
@@ -406,7 +414,7 @@
                             <button type="button" @click="openManager('manager')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200">＋ 新增／刪除管理職</button>
                         </div>
                         <div v-for="(mgr, index) in newTask.managers" :key="'mgr-'+index" class="flex items-center gap-2 mb-2">
-                            <select v-model="newTask.managers[index]" required class="flex-grow bg-white border border-stone-200 rounded-xl p-3 text-base shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
+                            <select v-model="newTask.managers[index]" required class="flex-grow bg-sheet border border-stone-200 rounded-xl p-3 text-base shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
                                 <option value="" disabled>請選擇管理職</option>
                                 <option v-for="m in managerList" :key="m" :value="m">{{ m }}</option>
                             </select>
@@ -439,7 +447,7 @@
                     <div v-if="newTask.mainCategory" class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
                         <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">施作細項</label>
                         <div class="grid grid-cols-2 gap-2 mb-3">
-                            <label v-for="sub in config.categories[newTask.mainCategory]" class="flex items-center text-xs p-2 bg-white rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
+                            <label v-for="sub in config.categories[newTask.mainCategory]" class="flex items-center text-xs p-2 bg-sheet rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
                                 <input type="checkbox" :value="sub" v-model="newTask.subItems" class="mr-2 w-4 h-4 rounded text-stone-900 focus:ring-stone-400"> {{ sub }}
                             </label>
                             <span v-if="config.categories[newTask.mainCategory].length === 0" class="text-xs text-stone-400">無細項</span>
@@ -448,14 +456,14 @@
                         <div v-if="availablePermits.length > 0" class="pt-3 border-t border-stone-200">
                             <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">應辦申請單 (請勾選)</label>
                             <div class="grid grid-cols-2 gap-2">
-                                <label v-for="permit in availablePermits" class="flex items-center text-xs p-2 bg-white rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
+                                <label v-for="permit in availablePermits" class="flex items-center text-xs p-2 bg-sheet rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
                                     <input type="checkbox" :value="permit" v-model="newTask.permits" class="mr-2 w-4 h-4 rounded text-stone-900 focus:ring-stone-400"> {{ permit }}
                                 </label>
                             </div>
                         </div>
                     </div>
 
-                     <button type="submit" class="w-full text-white font-bold py-4 rounded-2xl shadow-lg mt-6 active:scale-95 transition-all flex justify-center items-center"
+                     <button type="submit" class="w-full text-paper font-bold py-4 rounded-2xl shadow-lg mt-6 active:scale-95 transition-all flex justify-center items-center"
                              :class="editingTaskId ? 'bg-stone-700 hover:bg-stone-600' : 'bg-stone-900 hover:bg-stone-700'">
                         {{ editingTaskId ? '儲存修改 (自動同步雲端)' : '建立排程 (自動同步雲端)' }}
                     </button>
@@ -463,7 +471,7 @@
             </div>
         </div>
 
-        <div v-if="managerPanel" class="fixed inset-0 bg-stone-900/50 backdrop-blur-sm flex items-center justify-center z-[60] p-4" id="list-manager">
+        <div v-if="managerPanel" class="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-[60] p-4" id="list-manager">
             <div class="bg-sheet w-full max-w-sm rounded-3xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="font-serif text-lg font-bold text-stone-800">{{ managerPanel === 'contractor' ? '管理包商' : '管理管理職' }}</h2>
@@ -471,7 +479,7 @@
                 </div>
 
                 <div class="bg-stone-50 border border-stone-200 rounded-2xl p-3 mb-3">
-                    <input v-model="managerForm.name" @keyup.enter="addListItem" :placeholder="managerPanel === 'contractor' ? '輸入新包商名稱' : '輸入新管理職名稱'" class="w-full bg-white border border-stone-200 rounded-lg p-2.5 text-base mb-2 focus:ring-2 focus:ring-stone-400 outline-none">
+                    <input v-model="managerForm.name" @keyup.enter="addListItem" :placeholder="managerPanel === 'contractor' ? '輸入新包商名稱' : '輸入新管理職名稱'" class="w-full bg-sheet border border-stone-200 rounded-lg p-2.5 text-base mb-2 focus:ring-2 focus:ring-stone-400 outline-none">
                     <div v-if="managerPanel === 'contractor'" class="mb-2">
                         <div class="text-[11px] font-bold text-stone-500 mb-1.5">行事曆顯示顏色</div>
                         <div class="grid grid-cols-7 gap-2">
@@ -480,20 +488,20 @@
                         </div>
                     </div>
                     <div v-if="managerForm.error" class="text-xs text-seal font-bold mb-2">{{ managerForm.error }}</div>
-                    <button type="button" @click="addListItem" :disabled="isSavingSettings" class="w-full bg-stone-900 text-white font-bold py-2.5 rounded-lg hover:bg-stone-700 active:scale-95 transition-all disabled:opacity-50">
+                    <button type="button" @click="addListItem" :disabled="isSavingSettings" class="w-full bg-stone-900 text-paper font-bold py-2.5 rounded-lg hover:bg-stone-700 active:scale-95 transition-all disabled:opacity-50">
                         {{ isSavingSettings ? '儲存中...' : '＋ 新增' }}
                     </button>
                 </div>
 
                 <div class="overflow-y-auto flex-grow space-y-1.5">
                     <template v-if="managerPanel === 'contractor'">
-                        <div v-for="c in settings.contractors" :key="c.name" class="flex items-center justify-between bg-white border border-stone-200 rounded-xl px-3 py-2">
+                        <div v-for="c in settings.contractors" :key="c.name" class="flex items-center justify-between bg-sheet border border-stone-200 rounded-xl px-3 py-2">
                             <span class="text-sm font-bold px-3 py-1 rounded-full" :class="mutedColor(c.color)">{{ c.name }}</span>
                             <button type="button" @click="removeListItem(c.name)" :disabled="isSavingSettings" class="text-xs font-bold text-seal bg-sheet border border-stone-300 rounded-md px-2.5 py-1 hover:bg-stone-100 disabled:opacity-50">刪除</button>
                         </div>
                     </template>
                     <template v-else>
-                        <div v-for="m in settings.managers" :key="m" class="flex items-center justify-between bg-white border border-stone-200 rounded-xl px-3 py-2">
+                        <div v-for="m in settings.managers" :key="m" class="flex items-center justify-between bg-sheet border border-stone-200 rounded-xl px-3 py-2">
                             <span class="text-sm font-bold text-stone-700">{{ m }}</span>
                             <button type="button" @click="removeListItem(m)" :disabled="isSavingSettings" class="text-xs font-bold text-seal bg-sheet border border-stone-300 rounded-md px-2.5 py-1 hover:bg-stone-100 disabled:opacity-50">刪除</button>
                         </div>
