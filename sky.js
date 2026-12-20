@@ -39,14 +39,32 @@ const solarLongitude = date => {
     return (((280.459 + .98564736 * d + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g) - .0057 - .0048 * Math.sin((125 - .053 * d) * RAD)) % 360) + 360) % 360;
 };
 
-export function sunAt(date, { lat, lon } = TAIWAN) {
-    const d = daysSinceJ2000(date), L = solarLongitude(date) * RAD, e = 23.439 * RAD, p = lat * RAD;
-    const ra = Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L)) / RAD, dec = Math.asin(Math.sin(e) * Math.sin(L));
-    const ha = ((((18.697374558 + 24.06570982441908 * d) * 15 + lon - ra + 180) % 360) + 360) % 360 - 180;
+const equatorial = (lon, lat) => {
+    const e = 23.439 * RAD, l = lon * RAD, b = lat * RAD;
+    return { ra: Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l)), dec: Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l)) };
+};
+
+// path：從升起（0）到落下（1）走到哪裡；rising 是升起那一刻的中心仰角
+function locateBody(date, { ra, dec }, { lat, lon }, rising) {
+    const p = lat * RAD, ha = ((((18.697374558 + 24.06570982441908 * daysSinceJ2000(date)) * 15 + lon - ra / RAD + 180) % 360) + 360) % 360 - 180;
     const elevation = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(ha * RAD)) / RAD;
-    const half = Math.acos(clamp((Math.sin(-.833 * RAD) - Math.sin(p) * Math.sin(dec)) / (Math.cos(p) * Math.cos(dec)), -1, 1)) / RAD;
-    const isDay = Math.abs(ha) < half;
-    return { elevation, isDay, progress: isDay ? (ha + half) / (2 * half) : ((ha - half + 360) % 360) / (360 - 2 * half) };
+    const half = Math.acos(clamp((Math.sin(rising * RAD) - Math.sin(p) * Math.sin(dec)) / (Math.cos(p) * Math.cos(dec)), -1, 1)) / RAD;
+    return { ha, elevation, isUp: Math.abs(ha) < half, path: (clamp(ha / half, -1, 1) + 1) / 2 };
+}
+
+export const sunAt = (date, place = TAIWAN) => locateBody(date, equatorial(solarLongitude(date), 0), place, -.833);
+
+export function moonAt(date, place = TAIWAN) {
+    const d = daysSinceJ2000(date), s = x => Math.sin(x * RAD);
+    const M = 134.963 + 13.064993 * d, F = 93.272 + 13.22935 * d, D = 297.85 + 12.190749 * d, Ms = 357.529 + .98560028 * d;
+    const lon = 218.316 + 13.176396 * d + 6.289 * s(M) + 1.274 * s(2 * D - M) + .658 * s(2 * D) + .214 * s(2 * M) - .186 * s(Ms) - .114 * s(2 * F);
+    const lat = 5.128 * s(F) + .281 * s(M + F) + .278 * s(M - F) + .173 * s(2 * D - F);
+    const moon = equatorial(lon, lat), sun = equatorial(solarLongitude(date), 0), at = locateBody(date, moon, place, .125);
+    const cosElongation = Math.sin(sun.dec) * Math.sin(moon.dec) + Math.cos(sun.dec) * Math.cos(moon.dec) * Math.cos(sun.ra - moon.ra), across = Math.sqrt(1 - cosElongation ** 2);
+    // 亮面朝向太陽：先算相對北方的角度，再轉成相對頭頂的角度
+    const limb = Math.atan2(Math.cos(sun.dec) * Math.sin(sun.ra - moon.ra), Math.sin(sun.dec) * Math.cos(moon.dec) - Math.cos(sun.dec) * Math.sin(moon.dec) * Math.cos(sun.ra - moon.ra));
+    const h = at.ha * RAD, tilt = limb - Math.atan2(Math.sin(h), Math.tan(place.lat * RAD) * Math.cos(moon.dec) - Math.sin(moon.dec) * Math.cos(h));
+    return { ...at, illuminated: (1 - cosElongation) / 2, light: [-Math.sin(tilt) * across, Math.cos(tilt) * across, -cosElongation] };
 }
 
 function colors(elevation, month, kind) {
@@ -63,14 +81,16 @@ function colors(elevation, month, kind) {
 }
 
 const unit = hex => rgb(hex).map(v => v / 255);
-const moonPhase = date => ((((daysSinceJ2000(date) - 5.26) / 29.530588) % 1) + 1) % 1;
+const SUN_RADIUS = .115, MOON_RADIUS = .08;
+const spot = ({ path, elevation, isUp }, radius) => [.98 + path * .46, isUp ? clamp((elevation + .833) / 90) ** .45 : 0, radius];
 
 export function skyState({ date, month, place = TAIWAN, kind: name = 'clear', wind = 8 }) {
-    const kind = KINDS[name], sun = sunAt(date, place), c = colors(sun.elevation, month, kind);
+    const kind = KINDS[name], sun = sunAt(date, place), moon = moonAt(date, place), c = colors(sun.elevation, month, kind);
     const scene = {
         top: unit(c.top), bottom: unit(c.bottom), back: unit(c.back), middle: unit(c.middle), front: unit(c.front),
-        sunColor: unit(mix('#e2633a', NOON_SUN[month], clamp(sun.elevation / 35))), body: [.9 + sun.progress * .52, .36 + Math.sin(sun.progress * Math.PI) * .3],
-        isDay: +sun.isDay, night: c.night, elevation: sun.elevation, phase: moonPhase(date), sunVisible: kind.sun, cover: kind.cover, gloom: kind.grey,
+        sunColor: unit(mix('#e2633a', NOON_SUN[month], clamp(sun.elevation / 35))),
+        sunSpot: spot(sun, SUN_RADIUS), moonSpot: spot(moon, MOON_RADIUS), moonLight: moon.light, moonUp: +moon.isUp,
+        sunUp: +sun.isUp, night: c.night, elevation: sun.elevation, clear: kind.sun, cover: kind.cover, gloom: kind.grey,
         rain: kind.rain || 0, snow: kind.snow || 0, fog: kind.fog || 0, storm: kind.storm || 0, wind, seed: month * 3.7 + 1
     };
     return { scene, ink: c.ink, halo: `0 0 7px ${c.ink === DARK ? 'rgba(255,250,242,.6)' : 'rgba(16,20,34,.6)'}`, front: c.front, samples: c.samples, gradient: `linear-gradient(${c.top}, ${c.bottom} 82%, ${c.front} 82%)` };

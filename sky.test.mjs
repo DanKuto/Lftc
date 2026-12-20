@@ -1,15 +1,26 @@
 import assert from 'node:assert/strict';
-import { skyState, sunAt, contrast, KINDS, describeCode, TAIWAN } from './sky.js';
+import { skyState, sunAt, moonAt, contrast, KINDS, describeCode, TAIWAN } from './sky.js';
 import { HOLIDAYS, holidayName } from './holidays.js';
 
 const tw = s => new Date(s + '+08:00');
 assert.equal(holidayName('2026-12-25'), '行憲紀念');
 assert.equal(holidayName('2026-12-24'), undefined);
 assert.ok(HOLIDAYS[new Date().getFullYear()], '今年的放假日還沒補進 holidays.js');
-assert.equal(sunAt(tw('2026-12-21T06:15:00')).isDay, false);
-assert.equal(sunAt(tw('2026-12-21T06:55:00')).isDay, true);
-assert.equal(sunAt(tw('2026-12-21T17:00:00')).isDay, true);
-assert.equal(sunAt(tw('2026-12-21T17:35:00')).isDay, false);
+// 美國海軍天文台（aa.usno.navy.mil，2026-12-20 查）北緯 23.9、東經 120.7 的時刻，誤差容許 4 分鐘
+const USNO = [
+    [sunAt, '2026-12-20', '06:35', '17:14'], [sunAt, '2027-06-19', '05:10', '18:47'], [sunAt, '2027-08-27', '05:37', '18:21'],
+    [moonAt, '2026-12-20', '13:35', '02:11', .79], [moonAt, '2026-12-24', '17:27', '06:42', 1], [moonAt, '2026-12-31', null, '11:46', .46], [moonAt, '2027-01-12', '09:20', '21:17', .16],
+    [moonAt, '2027-03-15', '10:35', null, .44], [moonAt, '2027-06-19', '19:12', '04:57', 1], [moonAt, '2027-08-27', '00:17', '14:36', .28]
+];
+for (const [at, day, rise, set, lit] of USNO) {
+    for (const [time, up] of [[rise, true], [set, false]]) if (time) {
+        const t = tw(`${day}T${time}:00`).getTime();
+        assert.equal(at(new Date(t - 240000)).isUp, !up, `${at.name} ${day} ${time} 前`); assert.equal(at(new Date(t + 240000)).isUp, up, `${at.name} ${day} ${time} 後`);
+    }
+    if (lit !== undefined) assert.ok(Math.abs(at(tw(`${day}T12:00:00`)).illuminated - lit) < .06, `${day} 亮面 ${at(tw(`${day}T12:00:00`)).illuminated}`);
+}
+const evening = moonAt(tw('2027-01-12T19:00:00')).light, dawn = moonAt(tw('2026-12-31T05:00:00')).light;
+assert.ok(evening[0] > 0 && evening[1] < 0, '傍晚的眉月應該亮右下方'); assert.ok(dawn[0] < 0, '清晨的殘月應該亮左邊');
 assert.ok(Math.abs(sunAt(tw('2026-06-21T12:00:00')).elevation - 89) < 2);
 assert.equal(describeCode(63).kind, 'rain');
 

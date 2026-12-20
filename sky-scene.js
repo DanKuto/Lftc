@@ -1,19 +1,38 @@
-const VERTEX = `#version 300 es
-in vec2 a; void main() { gl_Position = vec4(a, 0., 1.); }`;
-
-const FRAGMENT = `#version 300 es
-precision highp float;
-out vec4 outColor;
-uniform vec2 res, body;
-uniform float time, isDay, night, elevation, phase, sunVisible, cover, gloom, rain, snow, fog, storm, wind, seed;
-uniform vec3 top, bottom, sunColor, back, middle, front;
-uniform sampler2D site, lights;
-
+const TERRAIN = `
+uniform float seed;
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
 float fbm(vec2 p) { float v = 0., a = .5; for (int i = 0; i < 6; i++) { v += a * noise(p); p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3; a *= .5; } return v; }
 float ridged(vec2 p) { float v = 0., a = .55; for (int i = 0; i < 5; i++) { v += a * (1. - abs(2. * noise(p) - 1.)); p = mat2(1.7, 1.1, -1.1, 1.7) * p + 3.1; a *= .48; } return v; }
+float ridgeLine(float x, float i) {
+    float s = seed * .37 + i * 5.7;
+    if (i < .5) return .44 + .3 * (ridged(vec2(x * 1.25 + s, s)) - .55) + .03 * fbm(vec2(x * 14., s));
+    if (i < 1.5) return .345 + .22 * (ridged(vec2(x * 1.7 + s, s)) - .55) + .022 * fbm(vec2(x * 18., s));
+    return .262 + .12 * (fbm(vec2(x * 2.3 + s, s)) - .45) + .012 * fbm(vec2(x * 40., s)) + .009 * pow(noise(vec2(x * 130., s)), 2.);
+}`;
 
+const VERTEX = `#version 300 es
+precision highp float;
+in vec2 a; uniform vec3 sunSpot, moonSpot; flat out vec2 sun, moon;
+${TERRAIN}
+vec2 place(vec3 s) {
+    float hidden = min(ridgeLine(s.x, 0.), min(ridgeLine(s.x - s.z, 0.), ridgeLine(s.x + s.z, 0.))) - s.z * 1.1;
+    return vec2(s.x, mix(hidden, .66, s.y));
+}
+void main() { gl_Position = vec4(a, 0., 1.); sun = place(sunSpot); moon = place(moonSpot); }`;
+
+const FRAGMENT = `#version 300 es
+precision highp float;
+out vec4 outColor;
+flat in vec2 sun, moon;
+uniform vec2 res;
+uniform vec3 sunSpot, moonSpot, moonLight;
+uniform float time, sunUp, moonUp, night, elevation, clear, cover, gloom, rain, snow, fog, storm, wind;
+vec2 key;
+uniform vec3 top, bottom, sunColor, back, middle, front;
+uniform sampler2D site, lights;
+
+${TERRAIN}
 float cloudField(vec2 p) {
     vec2 q = vec2(p.x * 1.5 - time * .008, p.y * 2.9);
     q += .3 * vec2(fbm(q * 1.2 + seed), fbm(q * 1.2 + 9. + time * .006));
@@ -31,15 +50,8 @@ vec3 stars(vec2 p) {
     return c + band * vec3(.16, .17, .26) * pow(fbm(p * 5. + 4.), 1.6) * 1.5;
 }
 
-float ridgeLine(float x, float i) {
-    float s = seed * .37 + i * 5.7;
-    if (i < .5) return .44 + .3 * (ridged(vec2(x * 1.25 + s, s)) - .55) + .03 * fbm(vec2(x * 14., s));
-    if (i < 1.5) return .345 + .22 * (ridged(vec2(x * 1.7 + s, s)) - .55) + .022 * fbm(vec2(x * 18., s));
-    return .262 + .12 * (fbm(vec2(x * 2.3 + s, s)) - .45) + .012 * fbm(vec2(x * 40., s)) + .009 * pow(noise(vec2(x * 130., s)), 2.);
-}
-
 vec3 land(vec3 base, vec2 p, float h, float i, vec3 haze, vec3 light) {
-    vec2 q = vec2(p.x * (5. + i * 2.) + (h - p.y) * 3.2, (h - p.y) * (6. + i * 3.) + i * 9.), e = vec2(body.x > p.x ? .07 : -.07, -.06);
+    vec2 q = vec2(p.x * (5. + i * 2.) + (h - p.y) * 3.2, (h - p.y) * (6. + i * 3.) + i * 9.), e = vec2(key.x > p.x ? .07 : -.07, -.06);
     float relief = clamp((ridged(q + seed) - ridged(q + seed + e)) * (2.3 + i * .5) + .5, 0., 1.3);
     float leaf = i > 1.5 ? .62 + .75 * fbm(p * vec2(95., 120.)) : .85 + .3 * fbm(p * 40.);
     vec3 c = base * leaf * mix(vec3(.56, .62, .72), light * .96, relief * mix(1., .45, gloom) * mix(1., .4, night));
@@ -61,39 +73,41 @@ float snowLayer(vec2 p, float s, float speed) {
 
 void main() {
     vec2 uv = gl_FragCoord.xy / res.y, p = vec2(uv.x - res.x / res.y + 1.576, uv.y);
-    float day = 1. - night, d = length(p - body), warm = smoothstep(22., 0., elevation) * day;
+    float day = 1. - night, d = length(p - sun), warm = smoothstep(22., 0., elevation) * day;
+    key = night < .7 ? sun : moonUp > .5 ? moon : vec2(1.2, .66);
     vec3 sky = mix(bottom, top, pow(smoothstep(.2, 1.02, p.y), .85));
     float flashTime = mod(time + 1.2, 9.), flash = storm * exp(-max(flashTime - 1., 0.) * 3.5) * step(1., flashTime);
     vec3 light = mix(mix(vec3(1.28, 1.24, 1.16), vec3(1.45, 1.05, .78), warm), vec3(.62, .74, 1.), night);
 
-    if (isDay > .5) {
-        sky += sunColor * (exp(-d * 4.6) * .42 + exp(-d * 1.5) * (.1 + .14 * warm)) * sunVisible;
-        float disc = smoothstep(.083, .079, d);
-        sky = mix(sky, mix(sunColor * 1.04, sunColor * .6 + vec3(.5, .42, .28), smoothstep(.1, -.02, d) * .75), disc * sunVisible);
-    } else {
-        sky += stars(p) * smoothstep(.3, .62, p.y) * smoothstep(.35, 1., night) * sunVisible;
-        vec2 m = (p - body) / .064; float r = dot(m, m);
-        sky += vec3(.5, .56, .72) * (exp(-d * 8.) * .3 + exp(-d * 2.6) * .13) * sunVisible;
+    sky += sunColor * (exp(-d * 4.6) * .42 + exp(-d * 1.5) * (.1 + .14 * warm)) * clear * day;
+    float disc = smoothstep(sunSpot.z, sunSpot.z - .004, d) * sunUp;
+    sky = mix(sky, mix(sunColor * 1.04, sunColor * .6 + vec3(.5, .42, .28), smoothstep(sunSpot.z * 1.2, -.02, d) * .75), disc * clear);
+    vec3 bare = sky;
+    sky += stars(p) * smoothstep(.3, .62, p.y) * smoothstep(.35, 1., night) * clear;
+    if (moonUp > .5) {
+        vec2 m = (p - moon) / moonSpot.z; float r = dot(m, m), far = length(p - moon), full = .5 + .5 * moonLight.z;
+        sky += vec3(.5, .56, .72) * (exp(-far * 8.) * .3 + exp(-far * 2.6) * .13) * full * night * clear;
         if (r < 1.) {
-            vec3 n = vec3(m, sqrt(1. - r)); float a = phase * 6.28318, lit = smoothstep(-.06, .22, dot(n, vec3(sin(a), 0., -cos(a))));
+            float lit = smoothstep(-.06, .22, dot(vec3(m, sqrt(1. - r)), moonLight));
             float maria = smoothstep(.42, .66, fbm(m * 1.7 + 12.)) * .3 + fbm(m * 7.) * .16;
-            sky = mix(sky, mix(sky + .03, vec3(1., .965, .87) * (1.08 - maria), lit), smoothstep(1., .9, r) * sunVisible);
+            vec3 face = mix(bare + .035 * night, mix(bare, vec3(1., .965, .87) * (1.08 - maria), mix(.72, 1., night)), lit);
+            sky = mix(sky, face, smoothstep(1., .9, r) * clear);
         }
     }
 
     float field = cloudField(p), edge = mix(.66, .2, cover), dens = smoothstep(edge, edge + .2, field + (p.y - .65) * .12);
-    vec2 toward = normalize(body - p + .0001) * .055; float lit = clamp((field - cloudField(p + toward)) * 4.2 + .56, 0., 1.);
+    vec2 toward = normalize(key - p + .0001) * .055; float lit = clamp((field - cloudField(p + toward)) * 4.2 + .56, 0., 1.);
     vec3 cloudLight = mix(mix(vec3(1.03), bottom, .18) * mix(vec3(1.), vec3(1.06, .86, .72), warm), vec3(.36, .41, .54), night);
     vec3 cloudShade = mix(mix(top, vec3(.62, .66, .72), .45), vec3(.075, .09, .15), night);
     cloudLight = mix(cloudLight, mix(vec3(.74, .77, .79), vec3(.19, .21, .27), night), gloom * .85);
     cloudShade = mix(cloudShade, mix(vec3(.47, .51, .55), vec3(.065, .075, .11), night), gloom * .85);
-    vec3 cloud = mix(cloudShade, cloudLight, lit) + sunColor * exp(-d * 4.) * (1. - dens) * sunVisible * .5 * day;
+    vec3 cloud = mix(cloudShade, cloudLight, lit) + sunColor * exp(-d * 4.) * (1. - dens) * clear * .5 * day;
     cloud += vec3(.55, .6, .8) * flash * exp(-length(p - vec2(1.15, .82)) * 2.4) * (.5 + field);
     sky = mix(sky, cloud, dens * smoothstep(.2, .44, p.y) * mix(.9, .97, cover));
     float boltX = 1.13 + (fbm(vec2(p.y * 7., floor((time + 1.2) / 9.) * 3.)) - .5) * .34;
     sky += vec3(.9, .92, 1.) * flash * smoothstep(.006, .0, abs(p.x - boltX)) * smoothstep(.8, .74, p.y) + vec3(.4, .45, .7) * flash * exp(-abs(p.x - boltX) * 22.) * .35 * smoothstep(.85, .7, p.y);
 
-    vec3 haze = mix(bottom, mix(vec3(.8, .83, .84), vec3(.13, .15, .21), night), gloom * .55) + sunColor * exp(-d * 2.2) * .16 * sunVisible * day;
+    vec3 haze = mix(bottom, mix(vec3(.8, .83, .84), vec3(.13, .15, .21), night), gloom * .55) + sunColor * exp(-d * 2.2) * .16 * clear * day;
     vec3 col = sky;
     vec3 bases[3] = vec3[3](back, middle, mix(middle, front, .62));
     for (int i = 0; i < 3; i++) { float fi = float(i), h = ridgeLine(p.x, fi); float m = smoothstep(h + .003, h - .003, p.y); if (m > 0.) col = mix(col, land(bases[i], p, h, fi, haze, light), m); }

@@ -5,10 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>工程執行紀錄系統 v51.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600&family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@200;400;500;600&family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>tailwind.config = { theme: { extend: {
-        fontFamily: { sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'], serif: ['"Noto Serif TC"', 'serif'], num: ['"Cormorant Garamond"', '"Noto Serif TC"', 'serif'] },
+        fontFamily: { sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'], serif: ['"Noto Serif TC"', 'serif'], num: ['-apple-system', 'BlinkMacSystemFont', '"DM Sans"', '"Noto Sans TC"', 'sans-serif'] },
         colors: {
             ...Object.fromEntries(['paper', 'sheet', 'seal'].map(name => [name, `rgb(var(--${name}) / <alpha-value>)`])),
             stone: Object.fromEntries([50, 100, 200, 300, 400, 500, 600, 700, 800, 900].map(step => [step, `rgb(var(--stone-${step}) / <alpha-value>)`]))
@@ -56,7 +56,7 @@
         [v-cloak] { display: none; }
         input::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; }
         .calendar-track { height: 20px; position: relative; }
-        .num { font-family: "Cormorant Garamond", "Noto Serif TC", serif; font-variant-numeric: lining-nums tabular-nums; }
+        .num { font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "Noto Sans TC", sans-serif; font-variant-numeric: lining-nums tabular-nums; }
         .upright { writing-mode: vertical-rl; letter-spacing: .35em; }
         .panel-btn { height: 36px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; transition: transform .1s; }
         .panel-btn:active { transform: scale(0.95); }
@@ -90,13 +90,13 @@
                     </div>
                 </div>
                 <div class="absolute left-5 top-[64px] flex items-start gap-3 select-none pointer-events-none">
-                    <h1 class="num text-[132px] font-light leading-[0.72] tracking-[-0.04em]" :aria-label="(currentMonth + 1) + '月'">{{ currentMonth + 1 }}</h1>
+                    <h1 class="num text-[118px] font-extralight leading-[0.8] tracking-[-0.05em]" :aria-label="(currentMonth + 1) + '月'">{{ currentMonth + 1 }}</h1>
                     <div class="upright font-serif text-[13px] leading-none">{{ monthName }}</div>
                 </div>
                 <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-[#fffaf2] [text-shadow:none]" id="weather">
                     <template v-if="weather">
-                        <div class="flex items-baseline gap-2 whitespace-nowrap"><span class="num text-[32px] font-medium leading-none">{{ weather.temp }}°</span><span class="text-[15px] font-medium">{{ weather.label }}</span><span class="text-[12px] tabular-nums">{{ weather.min }}–{{ weather.max }}°</span></div>
-                        <div class="flex items-baseline gap-1.5 whitespace-nowrap"><span class="text-[14px] font-medium">降雨機率</span><span class="num text-[30px] font-semibold leading-none">{{ weather.rainChance }}<span class="text-[20px]">%</span></span></div>
+                        <div class="flex items-baseline gap-2 whitespace-nowrap"><span class="num text-[26px] font-normal leading-none">{{ weather.temp }}°</span><span class="text-[15px] font-medium">{{ weather.label }}</span><span class="text-[12px] tabular-nums">{{ weather.min }}–{{ weather.max }}°</span></div>
+                        <div class="flex items-baseline gap-1.5 whitespace-nowrap"><span class="text-[14px] font-medium">降雨機率</span><span class="num text-[26px] font-semibold leading-none">{{ weather.rainChance }}<span class="text-[17px]">%</span></span></div>
                     </template>
                     <span v-else-if="weatherStatus === 'loading'" class="text-[12px]">正在查你所在位置的天氣</span>
                     <button v-else @click="refreshWeather" class="h-full text-[12px] underline underline-offset-4">{{ weatherStatus === 'denied' ? '沒有定位權限，允許後點這裡重試' : '查不到天氣，點這裡重試' }}</button>
@@ -201,12 +201,13 @@
                                          :class="day.day ? 'cursor-pointer' : ''"
                                          @click="selectDay(day)">
                                         <div v-if="day.day" class="flex justify-center mb-1">
-                                            <span class="num text-[21px] font-medium leading-none w-[30px] h-[30px] flex items-center justify-center rounded-full pointer-events-none transition-colors"
+                                            <span class="num text-[18px] font-normal leading-none w-[30px] h-[30px] flex items-center justify-center rounded-full pointer-events-none transition-colors"
                                                   :class="isToday(day.dateStr) ? 'bg-seal text-sheet' : (selectedDate === day.dateStr ? 'bg-stone-200 text-stone-900' : (day.holiday ? 'text-seal' : day.isWeekend ? 'text-stone-400' : 'text-stone-900'))">{{ day.day }}</span>
                                         </div>
 
                                         <div class="flex flex-col relative w-full" :style="{ minHeight: trackRooms[mIndex][wIndex] * 20 + 'px' }">
                                             <div v-for="n in (day.maxTrack >= 0 ? day.maxTrack + 1 : 0)" :key="'track-'+(n-1)" class="calendar-track w-full">
+                                                <div v-if="n === 1 && day.holiday" class="text-[11px] leading-[17px] font-medium text-seal text-center whitespace-nowrap pointer-events-none">{{ day.holiday }}</div>
                                                 <div v-if="day.tracks[n-1]"
                                                      class="text-[11px] leading-none whitespace-nowrap absolute top-0 bottom-[3px] flex items-center z-10 pointer-events-none"
                                                      :class="[day.tracks[n-1]._calendarClasses, day.tracks[n-1].isTextVisible ? '!z-20' : '']">
@@ -215,7 +216,6 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <div v-if="day.holiday" class="text-[11px] leading-none font-medium text-seal text-center whitespace-nowrap pt-0.5 pointer-events-none">{{ day.holiday }}</div>
                                     </div>
                                 </div>
 
@@ -251,7 +251,7 @@
                                         <div class="mt-3">
                                             <div v-for="task in selectedDayTasks" :key="'panel-'+task.id" class="border-t border-stone-200 py-4 flex gap-4">
                                                 <div class="w-11 shrink-0 text-center">
-                                                    <div class="cnum num text-[46px] font-light leading-[0.85]" :class="getContractorColor(task.contractor)">{{ workDayIndex(task, selectedDate) }}</div>
+                                                    <div class="cnum num text-[40px] font-light leading-none" :class="getContractorColor(task.contractor)">{{ workDayIndex(task, selectedDate) }}</div>
                                                     <div class="text-[11px] text-stone-500 mt-2 whitespace-nowrap">共 {{ totalWorkDays(task) }} 天</div>
                                                 </div>
                                                 <div class="min-w-0 flex-grow">
@@ -1000,46 +1000,32 @@
                     });
                     monthTasks.sort(this.sortTasksFn);
 
-                    let trackUsage = Array.from({ length: 31 }, () => ({}));
+                    const weekday = day => new Date(targetYear, targetMonth, day).getDay();
+                    const dateOf = day => `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    const dayInMonth = value => { const [y, m, d] = value.split('-'); return Math.round((new Date(y, m - 1, d) - new Date(targetYear, targetMonth, 1)) / 86400000) + 1; };
+
+                    // 放假日的名稱佔第一層；工項每週各自往上排，遇到放假日就從第二層開始
+                    let trackUsage = Array.from({ length: 31 }, (_, i) => holidayName(dateOf(i + 1)) ? { 0: 'holiday' } : {});
                     monthTasks.forEach(task => {
-                        let [sY, sM, sD] = task.startDate.split('-');
-                        let tStart = new Date(sY, sM - 1, sD);
-                        let [eY, eM, eD] = task.endDate.split('-');
-                        let tEnd = new Date(eY, eM - 1, eD);
-                        let trackIndex = 0; let foundTrack = false;
-                        while (!foundTrack) {
-                            let canUseTrack = true;
-                            let curDate = new Date(tStart);
-                            while (curDate <= tEnd) {
-                                if (curDate.getFullYear() === targetYear && curDate.getMonth() === targetMonth) {
-                                    let day = curDate.getDate() - 1;
-                                    if (trackUsage[day][trackIndex] !== undefined) { canUseTrack = false; break; }
-                                }
-                                curDate.setDate(curDate.getDate() + 1);
+                        const last = Math.min(daysInMonth, dayInMonth(task.endDate));
+                        for (let start = Math.max(1, dayInMonth(task.startDate)), end; start <= last; start = end + 1) {
+                            end = Math.min(last, start + 6 - weekday(start));
+                            const workDays = [];
+                            for (let day = start; day <= end; day++) {
+                                if ((weekday(day) !== 6 || task.includeSaturday) && (weekday(day) !== 0 || task.includeSunday)) workDays.push(day);
                             }
-                            if (canUseTrack) foundTrack = true; else trackIndex++;
-                        }
-                        let curDate = new Date(tStart);
-                        while (curDate <= tEnd) {
-                            if (curDate.getFullYear() === targetYear && curDate.getMonth() === targetMonth) {
-                                let dayOfWeek = curDate.getDay();
-                                let isWorkDay = true;
-                                if (dayOfWeek === 6 && !task.includeSaturday) isWorkDay = false;
-                                if (dayOfWeek === 0 && !task.includeSunday) isWorkDay = false;
-                                if (isWorkDay) trackUsage[curDate.getDate()-1][trackIndex] = task.id;
-                            }
-                            curDate.setDate(curDate.getDate() + 1);
+                            let track = 0;
+                            while (workDays.some(day => trackUsage[day - 1][track] !== undefined)) track++;
+                            workDays.forEach(day => { trackUsage[day - 1][track] = task.id; });
                         }
                     });
 
                     let days = [];
-                    const weekday = day => new Date(targetYear, targetMonth, day).getDay();
-                    
                     for (let i = 0; i < firstDay; i++) days.push({ day: null, dateStr: null, tracks: {}, maxTrack: -1 });
                     for (let i = 1; i <= daysInMonth; i++) {
-                        const dateStr = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+                        const dateStr = dateOf(i), holiday = holidayName(dateStr);
                         const d = new Date(targetYear, targetMonth, i);
-                        let dayData = { day: i, dateStr: dateStr, isWeekend: d.getDay() === 0 || d.getDay() === 6, holiday: holidayName(dateStr), tracks: {}, maxTrack: -1 };
+                        let dayData = { day: i, dateStr: dateStr, isWeekend: d.getDay() === 0 || d.getDay() === 6, holiday, tracks: {}, maxTrack: holiday ? 0 : -1 };
                         let dayUsage = trackUsage[i-1];
                         for (let trackIndex in dayUsage) {
                             let task = monthTasks.find(t => t.id === dayUsage[trackIndex]);
