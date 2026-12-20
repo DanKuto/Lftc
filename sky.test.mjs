@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { skyState, solarTerms, sunAt, contrast, KINDS, describeCode, TAIWAN } from './sky.js';
+import { skyState, sunAt, contrast, KINDS, describeCode, TAIWAN } from './sky.js';
+import { HOLIDAYS, holidayName } from './holidays.js';
 
 const tw = s => new Date(s + '+08:00');
-assert.deepEqual(solarTerms(2026, 11), { 7: '大雪', 22: '冬至' });
-assert.deepEqual(solarTerms(2025, 11), { 7: '大雪', 21: '冬至' });
-assert.deepEqual(solarTerms(2026, 1), { 4: '立春', 18: '雨水' });
-assert.equal(solarTerms(2026, 3)[5], '清明');
+assert.equal(holidayName('2026-12-25'), '行憲紀念');
+assert.equal(holidayName('2026-12-24'), undefined);
+assert.ok(HOLIDAYS[new Date().getFullYear()], '今年的放假日還沒補進 holidays.js');
 assert.equal(sunAt(tw('2026-12-21T06:15:00')).isDay, false);
 assert.equal(sunAt(tw('2026-12-21T06:55:00')).isDay, true);
 assert.equal(sunAt(tw('2026-12-21T17:00:00')).isDay, true);

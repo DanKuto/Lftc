@@ -7,7 +7,7 @@ out vec4 outColor;
 uniform vec2 res, body;
 uniform float time, isDay, night, elevation, phase, sunVisible, cover, gloom, rain, snow, fog, storm, wind, seed;
 uniform vec3 top, bottom, sunColor, back, middle, front;
-uniform sampler2D site;
+uniform sampler2D site, lights;
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + 1.), f.x), f.y); }
@@ -103,12 +103,12 @@ void main() {
     col = mix(col, min(soil, vec3(.42)), smoothstep(ground + .003, ground - .004, p.y));
 
     vec2 t = vec2((p.x + .4) / 2., p.y); vec4 s = texture(site, t); s.rgb /= max(s.a, .001);
-    vec3 steel = mix(mix(front * .55, vec3(.9, .87, .81), pow(s.r, 1.7)) * mix(vec3(1.), light, .6) * mix(1., .78, gloom), haze, .04 + .08 * gloom + .5 * fog);
+    vec3 steel = mix(mix(front * .55, vec3(.97, .95, .91), pow(s.rgb, vec3(1.7))) * mix(vec3(1.), light, .6) * mix(1., .78, gloom), haze, .04 + .08 * gloom + .5 * fog);
     steel *= mix(1., .34, night); col = mix(col, steel, s.a);
     float lamps = smoothstep(6., -3., elevation) + gloom * .3; vec3 lamp = vec3(1., .74, .4);
-    vec4 glow = textureLod(site, t, 3.5), wide = textureLod(site, t, 5.5);
-    col += lamp * (s.g * s.a * 1.0 + glow.g * .8 + wide.g * 1.1) * min(lamps, 1.);
-    float blink = .35 + .65 * smoothstep(-.2, .9, sin(time * 2.)); col += vec3(1., .2, .12) * (s.b * s.a + glow.b * 2.6) * min(lamps, 1.) * blink;
+    vec4 lit0 = texture(lights, t), glow = textureLod(lights, t, 3.5), wide = textureLod(lights, t, 5.5);
+    col += lamp * (lit0.r + glow.r * .8 + wide.r * 1.1) * min(lamps, 1.);
+    float blink = .35 + .65 * smoothstep(-.2, .9, sin(time * 2.)); col += vec3(1., .2, .12) * (lit0.g + glow.g * 2.6) * min(lamps, 1.) * blink;
 
     float drift = fbm(vec2(p.x * 2.2 - time * .02, p.y * 7. + time * .01));
     col = mix(col, haze * 1.03, clamp(fog * (.35 + .85 * drift) * smoothstep(.95, .3, p.y) + (rain * .22 + snow * .12) * smoothstep(.75, .2, p.y), 0., .9));
@@ -121,38 +121,45 @@ void main() {
     outColor = vec4(clamp(col, 0., 1.), 1.);
 }`;
 
-function drawSite() {
-    const k = 1100, canvas = document.createElement('canvas'); canvas.width = 2 * k; canvas.height = k;
-    const c = canvas.getContext('2d'), X = x => (x + .4) * k, Y = y => (1 - y) * k;
+export const STAGES = [{ value: 'frame', label: '鋼構' }, { value: 'cladding', label: '外牆' }, { value: 'nearly', label: '快完工' }, { value: 'done', label: '已建廠' }];
+
+function drawSite(stage) {
+    const k = 1100, canvases = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: 2 * k, height: k })), contexts = canvases.map(c => c.getContext('2d'));
+    const X = x => (x + .4) * k, Y = y => (1 - y) * k, OFF = '#000';
     let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const tone = (r, g = 0, b = 0) => `rgb(${r * 255 | 0},${g * 255 | 0},${b * 255 | 0})`;
-    const box = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(X(x), Y(y + h), w * k, h * k); };
-    const line = (x1, y1, x2, y2, w, color) => { c.strokeStyle = color; c.lineWidth = w * k; c.beginPath(); c.moveTo(X(x1), Y(y1)); c.lineTo(X(x2), Y(y2)); c.stroke(); };
-    const lamp = (x, y, r = .0035) => { c.fillStyle = tone(.9, 1); c.beginPath(); c.arc(X(x), Y(y), r * k, 0, 7); c.fill(); };
-    const beacon = (x, y) => { c.fillStyle = tone(.4, 0, 1); c.beginPath(); c.arc(X(x), Y(y), .0045 * k, 0, 7); c.fill(); };
+    const tone = v => `rgb(${v * 255 | 0},${v * 255 | 0},${v * 255 | 0})`, lit = v => `rgb(${v * 255 | 0},0,0)`, BEACON = 'rgb(0,255,0)', RED = 'rgb(214,62,50)';
+    const each = (color, glow, draw) => contexts.forEach((c, i) => { c.fillStyle = c.strokeStyle = i ? glow : color; draw(c); });
+    const box = (x, y, w, h, color, glow = OFF) => each(color, glow, c => c.fillRect(X(x), Y(y + h), w * k, h * k));
+    const line = (x1, y1, x2, y2, w, color) => each(color, OFF, c => { c.lineWidth = w * k; c.beginPath(); c.moveTo(X(x1), Y(y1)); c.lineTo(X(x2), Y(y2)); c.stroke(); });
+    const dot = (x, y, r, color, glow) => each(color, glow, c => { c.beginPath(); c.arc(X(x), Y(y), r * k, 0, 7); c.fill(); });
+    const shape = (points, color, glow = OFF) => each(color, glow, c => { c.beginPath(); points.forEach(([x, y]) => c.lineTo(X(x), Y(y))); c.fill(); });
+    const lamp = (x, y, r = .0035) => dot(x, y, r, tone(.9), lit(1)), beacon = (x, y) => dot(x, y, .0045, tone(.4), BEACON);
 
     const finished = (x, y, w, h, floors, windows) => {
-        const g = c.createLinearGradient(X(x), 0, X(x + w), 0); g.addColorStop(0, tone(.62)); g.addColorStop(1, tone(.42)); box(x, y, w, h, g);
-        box(x + w, y, .022, h - .006, tone(.2)); box(x - .004, y + h - .007, w + .03, .008, tone(.78));
+        box(x, y, w, h, tone(.54)); box(x + w, y, .022, h - .006, tone(.2)); box(x - .004, y + h - .007, w + .03, .008, tone(.78));
         for (let f = 0; f < floors; f++) {
             const fy = y + h * (f + .3) / floors; box(x, fy - .009, w, .002, tone(.3));
-            for (let i = 0; i < windows; i++) box(x + w * (i + .22) / windows, fy, w * .58 / windows, h * .36 / floors, rnd() > .42 ? tone(.3, .5 + rnd() * .45) : tone(.2));
+            for (let i = 0; i < windows; i++) { const on = rnd() > .42; box(x + w * (i + .22) / windows, fy, w * .58 / windows, h * .36 / floors, tone(on ? .3 : .2), on ? lit(.5 + rnd() * .45) : OFF); }
         }
     };
     const frame = (x, y, w, h, floors, bays) => {
-        for (let f = 0; f <= floors; f++) { const fy = y + h * f / floors, short = f === floors ? .6 : 1; box(x, fy - .003, w * short, .006, tone(.5)); if (f < floors) for (let i = 0; i < bays; i++) if (rnd() > .6) box(x + w * i / bays, fy + .003, w / bays, h / floors - .006, tone(.16, rnd() > .6 ? .22 : 0)); }
+        for (let f = 0; f <= floors; f++) { const fy = y + h * f / floors, short = f === floors ? .6 : 1; box(x, fy - .003, w * short, .006, tone(.5)); if (f < floors) for (let i = 0; i < bays; i++) if (rnd() > .6) box(x + w * i / bays, fy + .003, w / bays, h / floors - .006, tone(.16), rnd() > .6 ? lit(.22) : OFF); }
         for (let i = 0; i <= bays; i++) line(x + w * i / bays, y, x + w * i / bays, y + h * (i / bays > .62 ? (floors - 1) / floors : 1) + .012, .004, tone(.38));
         for (let i = 0; i < bays; i += 2) for (let f = 0; f < floors - 1; f++) line(x + w * i / bays, y + h * f / floors, x + w * (i + 1) / bays, y + h * (f + 1) / floors, .0013, tone(.45));
-        for (let i = 0; i <= bays * 3; i++) line(x + w * i / bays / 3, y, x + w * i / bays / 3, y + h * .8, .0008, tone(.66));
-        for (let f = 0; f < floors * 2; f++) line(x - .006, y + h * f / floors / 2, x + w + .004, y + h * f / floors / 2, .0009, tone(.66));
+        scaffold(x, y, w, h * .8, bays * 3, floors * 2);
         for (let i = 0; i < bays; i += 2) lamp(x + w * (i + .5) / bays, y + h / floors - .009, .003);
+    };
+    const scaffold = (x, y, w, h, posts, decks) => {
+        for (let i = 0; i <= posts; i++) line(x + w * i / posts, y, x + w * i / posts, y + h, .0009, tone(.66));
+        for (let f = 0; f <= decks; f++) line(x - .004, y + h * f / decks, x + w + .004, y + h * f / decks, .001, tone(.66));
+        for (let i = 0; i < posts; i += 3) line(x + w * i / posts, y, x + w * Math.min(posts, i + 3) / posts, y + h, .0007, tone(.6));
     };
     const tower = (x, y, h, s, dir, jib) => {
         const w = .0085 * s, thin = .0013 * s + .0002, shade = tone(.58), dark = tone(.26), step = .019 * s, cab = y + h;
         line(x - w, y, x - w, cab, thin * 1.6, shade); line(x + w, y, x + w, cab, thin * 1.6, dark);
         for (let t = y, i = 0; t < cab - step / 2; t += step, i++) { line(x - w, t, x + w, t, thin, shade); line(x + (i % 2 ? -w : w), t, x + (i % 2 ? w : -w), t + step, thin, shade); }
         const apex = cab + .085 * s, end = x + dir * jib, tail = x - dir * jib * .34, deep = .014 * s;
-        box(x - .012 * s, cab - .004 * s, .024 * s, .009 * s, dark); box(dir > 0 ? x + .006 * s : x - .022 * s, cab - .006 * s, .016 * s, .02 * s, tone(.7, .55));
+        box(x - .012 * s, cab - .004 * s, .024 * s, .009 * s, dark); box(dir > 0 ? x + .006 * s : x - .022 * s, cab - .006 * s, .016 * s, .02 * s, tone(.7), lit(.55));
         line(x - w, cab, x, apex, thin * 1.6, shade); line(x + w, cab, x, apex, thin * 1.6, shade);
         line(x, cab, end, cab + .004 * s, thin * 1.5, shade); line(x, cab + deep, end - dir * .03 * s, cab + deep, thin * 1.3, shade);
         const n = Math.round(jib / (.016 * s)); for (let i = 0; i < n; i++) { const a = x + dir * jib * i / n * .97, b = x + dir * jib * (i + 1) / n * .97; line(a, cab, (a + b) / 2, cab + deep, thin, shade); line((a + b) / 2, cab + deep, b, cab, thin, shade); }
@@ -163,27 +170,80 @@ function drawSite() {
         beacon(x, apex + .003); beacon(end, cab + .006 * s); lamp(x + dir * .012 * s, cab - .01 * s, .0028);
     };
 
-    tower(1.43, .2, .34, .72, -1, .24);
-    finished(1.27, .2, .2, .105, 4, 13); box(1.3, .305, .05, .014, tone(.4)); box(1.4, .305, .03, .02, tone(.5));
-    for (let i = 0; i < 4; i++) { box(1.365 + i * .011, .305, .005, .034, tone(.6)); }
-    frame(1.0, .2, .25, .16, 5, 8);
-    tower(.965, .2, .46, 1.05, 1, .42);
-    finished(.79, .2, .13, .062, 2, 10); box(.81, .262, .03, .01, tone(.5));
-    tower(1.235, .2, .27, .6, 1, .2);
-    for (let x = .72; x < 1.6; x += .011) line(x, .188, x, .212, .0012, tone(.5)); line(.72, .211, 1.6, .211, .0014, tone(.6)); line(.72, .2, 1.6, .2, .001, tone(.5));
-    for (const x of [.75, .94, 1.12, 1.262, 1.5]) { line(x, .19, x, .262, .0018, tone(.3)); line(x, .262, x + .014, .264, .0016, tone(.3)); lamp(x + .014, .261, .0042); }
-    box(.955, .2, .03, .02, tone(.55)); box(.987, .2, .012, .014, tone(.7)); lamp(1.0, .205, .002);
+    const fab = (x, y, w, h, clad) => {
+        const columns = 46, rows = 5, side = .035;
+        shape([[x + w, y], [x + w + side, y], [x + w + side, y + h - .012], [x + w, y + h]], tone(clad < 1 ? .2 : .42));
+        box(x, y, w, h, tone(.14), lit(.06));
+        for (let i = 0; i <= 12; i++) line(x + w * i / 12, y, x + w * i / 12, y + h, .003, tone(.42));
+        for (let f = 0; f <= rows; f++) line(x, y + h * f / rows, x + w, y + h * f / rows, .003, tone(.46));
+        for (let i = 0; i < columns; i++) for (let f = 0; f < rows; f++) if (i / columns < clad - f * .035) box(x + w * i / columns, y + h * f / rows, w / columns + .0004, h / rows + .0004, tone([.93, .84, .7, .58][Math.min(3, rnd() * 4.6 | 0)]));
+        if (clad >= 1) {
+            box(x - .004, y + h - .004, w + side + .004, .009, tone(.96)); box(x, y, w, .018, tone(.36));
+            for (let i = 0; i < 15; i++) box(x + w * (i + .2) / 15, y + .004, w * .6 / 15, .009, tone(.3), lit(.75));
+            for (let i = 0; i < 11; i++) { const sx = x + .03 + i * .026; if (i % 4 === 3) box(sx, y + h + .004, .018, .014, tone(.62)); else { box(sx, y + h + .004, .0055, .032, tone(.8)); box(sx - .001, y + h + .033, .0075, .004, tone(.55)); } }
+        } else { const from = x + w * Math.max(.04, clad - .1); scaffold(from, y, x + w - from, h + .012, 22, 8); for (let i = 0; i < 5; i++) lamp(from + (x + w - from) * i / 5, y + h * .5, .0028); }
+    };
+    const utility = (x, y, w, h, towers) => {
+        box(x, y, w, h, tone(.93)); shape([[x + w, y], [x + w + .022, y], [x + w + .022, y + h - .008], [x + w, y + h]], tone(.5)); box(x - .003, y + h - .003, w + .025, .006, tone(1));
+        box(x + w * .2, y + h * .56, w * .8, h * .2, tone(.3)); for (let i = 0; i < 12; i++) box(x + w * (.2 + i * .0667), y + h * .56, .0016, h * .2, tone(.9));
+        box(x + w * .2, y, w * .8, h * .26, tone(.24), lit(.3)); for (let i = 0; i < 9; i++) box(x + w * (.2 + i * .1), y, .002, h * .26, tone(.85));
+        for (let i = 0; i < 3; i++) box(x + w * .06, y + h * (.2 + i * .25), w * .09, .003, tone(.5));
+        for (let i = 0; i < towers; i++) {
+            const a = x + .006 + i * (w - .008) / 5, t = (w - .02) / 5, b = y + h + .003;
+            box(a, b, t, .018, tone(.52)); shape([[a + .001, b + .018], [a + t - .001, b + .018], [a + t - .004, b + .036], [a + .004, b + .036]], tone(.72)); box(a + .003, b + .035, t - .006, .003, tone(.9)); line(a + t * .3, b, a + t * .3, b + .034, .0012, tone(.4));
+        }
+    };
+    const office = (x, y, w, h, complete) => {
+        const floors = 6; shape([[x + w, y], [x + w + .028, y], [x + w + .028, y + h - .01], [x + w, y + h]], 'rgb(92,116,134)', lit(.1));
+        box(x, y, w, h, 'rgb(112,150,174)');
+        for (let f = 0; f < floors; f++) { const fy = y + h * f / floors; for (let i = 0; i < 13; i++) { const on = rnd() > .34, b = rnd() * 34; box(x + w * i / 13 + .0007, fy + .008, w / 13 - .0014, h / floors - .009, `rgb(${108 + b | 0},${150 + b | 0},${178 + b | 0})`, on ? lit(.55 + rnd() * .4) : lit(.05)); } box(x, fy, w + .002, .0075, tone(.92)); }
+        if (complete) {
+            shape([[x - .012, y + h + .002], [x + w + .045, y + h + .002], [x + w + .04, y + h + .011], [x - .008, y + h + .011]], tone(1)); box(x - .01, y + h - .002, w + .05, .004, tone(.42));
+            box(x - .026, y, .02, h + .03, tone(.3)); box(x - .032, y, .008, h + .036, RED, lit(.16)); box(x + w * .3, y, w * .4, .02, tone(.24), lit(.8)); box(x + w * .26, y + .02, w * .48, .004, tone(1));
+        } else { box(x, y + h, w * .8, .006, tone(.5)); scaffold(x + w * .5, y, w * .56, h + .016, 10, 9); }
+    };
+    const tree = (x, s) => {
+        line(x, .19, x, .2 + .03 * s, .003 * s, 'rgb(70,60,52)');
+        for (let i = 0; i < 46; i++) { const a = rnd() * 6.3, q = Math.sqrt(rnd()), g = .5 + rnd() * .5 + Math.sin(a) * q * .25; dot(x + Math.cos(a) * q * .021 * s, .2 + .038 * s + Math.sin(a) * q * .02 * s, .0052 * s, `rgb(${96 * g | 0},${138 * g | 0},${84 * g | 0})`, OFF); }
+    };
 
-    const blade = (x, h, lean) => { c.strokeStyle = tone(.12 + rnd() * .34); c.lineWidth = (.0012 + rnd() * .0012) * k; c.beginPath(); c.moveTo(X(x), Y(0)); c.quadraticCurveTo(X(x + lean * .2), Y(.12 + h * .7), X(x + lean), Y(.12 + h)); c.stroke(); };
+    if (stage === 'frame') {
+        tower(1.43, .2, .34, .72, -1, .24);
+        finished(1.27, .2, .2, .105, 4, 13); box(1.3, .305, .05, .014, tone(.4)); box(1.4, .305, .03, .02, tone(.5));
+        for (let i = 0; i < 4; i++) box(1.365 + i * .011, .305, .005, .034, tone(.6));
+        frame(1.0, .2, .25, .16, 5, 8);
+        tower(.965, .2, .46, 1.05, 1, .42);
+        finished(.79, .2, .13, .062, 2, 10); box(.81, .262, .03, .01, tone(.5));
+        tower(1.235, .2, .27, .6, 1, .2);
+    } else if (stage === 'cladding') {
+        tower(1.5, .2, .41, .74, -1, .26);
+        frame(1.375, .2, .155, .18, 6, 5); fab(.965, .2, .345, .2, .56); utility(.765, .2, .155, .095, 0);
+        tower(.945, .2, .46, 1.05, 1, .42);
+    } else if (stage === 'nearly') {
+        tower(1.345, .2, .41, .74, -1, .28);
+        office(1.375, .2, .14, .205, false); fab(.965, .2, .345, .2, .9); utility(.765, .2, .155, .095, 3);
+    } else {
+        office(1.39, .2, .13, .215, true); fab(.965, .2, .34, .2, 1.2); utility(.765, .2, .155, .095, 5);
+        box(.93, .238, .045, .012, tone(.85)); box(.93, .241, .045, .005, tone(.3), lit(.7));
+    }
+    if (stage === 'done') for (const [x, s] of [[.748, 1], [.79, .8], [.842, .9], [.9, .75], [.952, 1.05], [1.01, .8], [1.065, .95], [1.13, .75], [1.185, .9], [1.25, .8], [1.31, 1], [1.365, .85], [1.45, .6], [1.525, .8], [1.57, 1.1]]) tree(x, s);
+    else {
+        for (let x = .72; x < 1.6; x += .011) line(x, .188, x, .212, .0012, tone(.5)); line(.72, .211, 1.6, .211, .0014, tone(.6)); line(.72, .2, 1.6, .2, .001, tone(.5));
+        box(.955, .2, .03, .02, tone(.55)); box(.987, .2, .012, .014, tone(.7)); lamp(1.0, .205, .002);
+    }
+    for (const x of [.75, .94, 1.12, 1.262, 1.5]) { line(x, .19, x, .262, .0018, tone(.3)); line(x, .262, x + .014, .264, .0016, tone(.3)); lamp(x + .014, .261, .0042); }
+
+    const stroke = (v, w, draw) => each(tone(v), OFF, c => { c.lineWidth = w * k; c.beginPath(); draw(c); c.stroke(); });
+    const blade = (x, h, lean) => stroke(.12 + rnd() * .34, .0012 + rnd() * .0012, c => { c.moveTo(X(x), Y(0)); c.quadraticCurveTo(X(x + lean * .2), Y(.12 + h * .7), X(x + lean), Y(.12 + h)); });
     for (let i = 0; i < 1500; i++) { const x = -.4 + rnd() * 2, near = Math.min(1, Math.abs(x - .75) * 1.1 + .25); blade(x, (.055 + rnd() * .045) * (.75 + near * .35), (rnd() - .3) * .04); }
     for (let i = 0; i < 60; i++) {
         const x = i < 40 ? -.4 + Math.pow(rnd(), 1.6) * 1.05 : 1.36 + rnd() * .24, h = .08 + rnd() * .075, lean = .01 + rnd() * .03; blade(x, h, lean);
-        for (let j = 0; j < 16; j++) { const t = j / 16; c.strokeStyle = tone(.62 + rnd() * .3); c.lineWidth = .0011 * k; c.beginPath(); c.moveTo(X(x + lean + t * .004), Y(.12 + h - t * .03)); c.lineTo(X(x + lean + .006 + t * .008), Y(.12 + h + .012 - t * .034)); c.stroke(); }
+        for (let j = 0; j < 16; j++) { const t = j / 16; stroke(.62 + rnd() * .3, .0011, c => { c.moveTo(X(x + lean + t * .004), Y(.12 + h - t * .03)); c.lineTo(X(x + lean + .006 + t * .008), Y(.12 + h + .012 - t * .034)); }); }
     }
-    return canvas;
+    return canvases;
 }
 
-export function createScene(canvas) {
+export function createScene(canvas, stage) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
     if (!gl) return null;
     const program = gl.createProgram();
@@ -195,16 +255,23 @@ export function createScene(canvas) {
     gl.linkProgram(program); gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, drawSite()); gl.generateMipmap(gl.TEXTURE_2D);
-    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    ['site', 'lights'].forEach((name, unit) => {
+        gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.uniform1i(gl.getUniformLocation(program, name), unit);
+        for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    });
+    const build = next => drawSite(next).forEach((picture, unit) => {
+        gl.activeTexture(gl.TEXTURE0 + unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture); gl.generateMipmap(gl.TEXTURE_2D);
+    });
+    build(stage);
 
     const locations = {}, set = (name, value) => {
         const at = locations[name] ??= gl.getUniformLocation(program, name);
         Array.isArray(value) ? gl[`uniform${value.length}f`](at, ...value) : gl.uniform1f(at, value);
     };
     return {
+        build,
         update(values) { for (const name in values) set(name, values[name]); },
         draw(seconds) {
             const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
@@ -216,8 +283,8 @@ export function createScene(canvas) {
 
 const FRAME = 1000 / 30;
 
-export function mountSky(canvas, values) {
-    let scene = createScene(canvas), visible = true, last = 0;
+export function mountSky(canvas, values, stage = 'frame') {
+    let scene = createScene(canvas, stage), visible = true, last = 0;
     if (!scene) return null;
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const loop = now => {
@@ -229,7 +296,10 @@ export function mountSky(canvas, values) {
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas);
     new ResizeObserver(redraw).observe(canvas);
     canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); scene = null; });
-    canvas.addEventListener('webglcontextrestored', () => { scene = createScene(canvas); redraw(); });
+    canvas.addEventListener('webglcontextrestored', () => { scene = createScene(canvas, stage); redraw(); });
     requestAnimationFrame(loop);
-    return next => { values = next; redraw(); };
+    return {
+        update(next) { values = next; redraw(); },
+        setStage(next) { stage = next; if (scene) { scene.build(stage); redraw(); } }
+    };
 }

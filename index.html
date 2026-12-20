@@ -44,6 +44,7 @@
             50% { box-shadow: 0 0 0 4px rgba(28, 25, 23, 0.25); transform: scale(1.0); }
             100% { box-shadow: 0 0 0 0px rgba(28, 25, 23, 0); }
         }
+        html { scrollbar-gutter: stable; }
         [v-cloak] { display: none; }
         input::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; }
         .calendar-track { height: 20px; position: relative; }
@@ -82,7 +83,7 @@
                 </div>
                 <div class="absolute left-5 top-[64px] flex items-start gap-3 select-none pointer-events-none">
                     <h1 class="num text-[132px] font-light leading-[0.72] tracking-[-0.04em]" :aria-label="(currentMonth + 1) + '月'">{{ currentMonth + 1 }}</h1>
-                    <div class="upright font-serif text-[13px] leading-none">{{ monthName }}<span v-if="monthTerm" class="text-[11px] mt-1">{{ monthTerm }}</span></div>
+                    <div class="upright font-serif text-[13px] leading-none">{{ monthName }}</div>
                 </div>
                 <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-[#fffaf2] [text-shadow:none]" id="weather">
                     <template v-if="weather">
@@ -103,9 +104,15 @@
                         </button>
                     </div>
                     <div class="flex">
+                        <button v-if="user" @click="showStages = !showStages" class="h-11 px-2 text-[13px] text-stone-600 hover:text-stone-900 active:scale-95 transition" :aria-expanded="showStages">廠房外觀</button>
                         <button @click="executeSwipeAnimation(-1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="上個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L2 9l6 7"/></svg></button>
                         <button @click="executeSwipeAnimation(1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="下個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 7-6 7"/></svg></button>
                     </div>
+                </div>
+
+                <div v-if="user && showStages" class="mt-1 mb-3 p-1 grid grid-cols-4 rounded-full bg-stone-100" id="stage-picker">
+                    <button v-for="s in STAGES" :key="s.value" @click="setSkyStage(s.value)" class="h-10 rounded-full text-[13px] transition active:scale-95"
+                            :class="skyStage === s.value ? 'bg-stone-900 text-paper font-bold' : 'text-stone-600'">{{ s.label }}</button>
                 </div>
 
                 <div v-show="showFilters" class="mt-2 mb-4 bg-sheet rounded-2xl border border-stone-200 p-3 space-y-3" id="filter-panel">
@@ -187,10 +194,10 @@
                                          @click="selectDay(day)">
                                         <div v-if="day.day" class="flex justify-center mb-1">
                                             <span class="num text-[21px] font-medium leading-none w-[30px] h-[30px] flex items-center justify-center rounded-full pointer-events-none transition-colors"
-                                                  :class="isToday(day.dateStr) ? 'bg-seal text-sheet' : (selectedDate === day.dateStr ? 'bg-stone-200 text-stone-900' : (day.isWeekend ? 'text-stone-400' : 'text-stone-900'))">{{ day.day }}</span>
+                                                  :class="isToday(day.dateStr) ? 'bg-seal text-sheet' : (selectedDate === day.dateStr ? 'bg-stone-200 text-stone-900' : (day.holiday ? 'text-seal' : day.isWeekend ? 'text-stone-400' : 'text-stone-900'))">{{ day.day }}</span>
                                         </div>
 
-                                        <div class="flex flex-col relative w-full">
+                                        <div class="flex flex-col relative w-full" :style="{ minHeight: trackRooms[mIndex][wIndex] * 20 + 'px' }">
                                             <div v-for="n in (day.maxTrack >= 0 ? day.maxTrack + 1 : 0)" :key="'track-'+(n-1)" class="calendar-track w-full">
                                                 <div v-if="day.tracks[n-1]"
                                                      class="text-[11px] leading-none whitespace-nowrap absolute top-0 bottom-[3px] flex items-center z-10 pointer-events-none"
@@ -200,7 +207,7 @@
                                                 </div>
                                             </div>
                                         </div>
-                                        <div v-if="day.term" class="font-serif text-[10px] leading-none text-seal text-center tracking-[0.1em] pt-0.5 pointer-events-none">{{ day.term }}</div>
+                                        <div v-if="day.holiday" class="text-[11px] leading-none font-medium text-seal text-center whitespace-nowrap pt-0.5 pointer-events-none">{{ day.holiday }}</div>
                                     </div>
                                 </div>
 
@@ -501,8 +508,9 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc, serverTimestamp, query, where, getDocs, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-        import { skyState, solarTerms, fetchWeather, locate, TAIWAN } from './sky.js';
-        import { mountSky } from './sky-scene.js';
+        import { skyState, fetchWeather, locate, TAIWAN } from './sky.js';
+        import { mountSky, STAGES } from './sky-scene.js';
+        import { holidayName } from './holidays.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyBW2VjW1_mR7wbdAlAu3wTUOpHU6ZT62bo",
@@ -571,7 +579,9 @@
 
                 return {
                     config: CONFIG,
-                    SITES, COLOR_PALETTE,
+                    SITES, COLOR_PALETTE, STAGES,
+                    skyStage: STAGES[0].value,
+                    showStages: false,
                     siteOptions: [{ value: 'all', label: '全部' }, ...SITES.map(s => ({ value: s, label: s }))],
                     siteFilter: ['all', ...SITES].includes(savedSite) ? savedSite : 'all',
                     settings: { contractors: CONFIG.contractors.map(c => ({ ...c })), managers: [...CONFIG.managers] },
@@ -628,7 +638,6 @@
                     return skyState({ date: this.now, month: this.currentMonth, place: this.place || TAIWAN, kind: this.weather?.kind, wind: this.weather?.wind });
                 },
                 monthName() { return MONTH_NAMES[this.currentMonth] + '月'; },
-                monthTerm() { return Object.values(solarTerms(this.currentYear, this.currentMonth)).at(-1); },
                 contractorNames() { return this.settings.contractors.map(c => c.name); },
                 managerList() { return this.settings.managers; },
                 contractorColorMap() {
@@ -649,16 +658,17 @@
                     if (this.newTask.mainCategory === '物料運送') return ['車輛進廠放行單', '物料進出放行單']; 
                     return ['一般施工單', '變電站申請', '離架作業', '天花板申請']; 
                 },
-                threeMonthsGrids() {
-                    let prevY = this.currentYear, prevM = this.currentMonth - 1;
-                    if (prevM < 0) { prevM = 11; prevY--; }
-                    let nextY = this.currentYear, nextM = this.currentMonth + 1;
-                    if (nextM > 11) { nextM = 0; nextY++; }
-                    return [
-                        this.generateMonthGrid(prevY, prevM),
-                        this.generateMonthGrid(this.currentYear, this.currentMonth),
-                        this.generateMonthGrid(nextY, nextM)
-                    ];
+                shownMonths() {
+                    return [-1, 0, 1].map(offset => new Date(this.currentYear, this.currentMonth + offset, 1)).map(d => [d.getFullYear(), d.getMonth()]);
+                },
+                threeMonthsGrids() { return this.shownMonths.map(([y, m]) => this.generateMonthGrid(y, m, this.filteredTasks)); },
+                trackRooms() {
+                    // 每週的高度取「全部／AP7／F25」裡最高的，切換工地時月曆大小才不會變
+                    const choices = this.siteOptions.map(o => this.searchedTasks.filter(t => o.value === 'all' || t.site === o.value));
+                    return this.shownMonths.map(([y, m]) => {
+                        const grids = choices.map(tasks => this.toWeeks(this.generateMonthGrid(y, m, tasks)));
+                        return grids[0].map((_, w) => Math.max(...grids.flatMap(weeks => weeks[w].map(day => day.maxTrack + 1))));
+                    });
                 },
                 hasActiveFilters() {
                     const f = this.activeFilters;
@@ -667,9 +677,11 @@
                            f.phase !== '' || f.status !== 'all';
                 },
                 filteredTasks() {
+                    return this.searchedTasks.filter(t => this.siteFilter === 'all' || t.site === this.siteFilter);
+                },
+                searchedTasks() {
                     return this.allTasksFlat.filter(t => {
                         const af = this.activeFilters;
-                        if (this.siteFilter !== 'all' && t.site !== this.siteFilter) return false;
                         let isCompleted = this.isTaskCompleted(t);
                         if (af.status === 'active' && isCompleted) return false;
                         if (af.status === 'completed' && !isCompleted) return false;
@@ -756,8 +768,11 @@
 
                 this.loadSettings();
 
-                const paintSky = mountSky(this.$refs.skyCanvas, this.sky.scene);
-                if (paintSky) this.$watch('sky', sky => paintSky(sky.scene));
+                const painter = mountSky(this.$refs.skyCanvas, this.sky.scene, this.skyStage);
+                if (painter) {
+                    this.$watch('sky', sky => painter.update(sky.scene));
+                    this.$watch('skyStage', stage => painter.setStage(stage));
+                }
                 this.refreshWeather();
                 setInterval(this.tickSky, 60000);
                 document.addEventListener('visibilitychange', this.tickSky);
@@ -768,6 +783,12 @@
                 setSiteFilter(value) {
                     this.siteFilter = value;
                     try { localStorage.setItem(SITE_FILTER_KEY, value); } catch (e) { return; }
+                },
+                async setSkyStage(stage) {
+                    const previous = this.skyStage;
+                    this.skyStage = stage;
+                    try { await setDoc(SETTINGS_DOC, { skyStage: stage }, { merge: true }); }
+                    catch (e) { this.skyStage = previous; alert('廠房外觀沒有存成功，請檢查網路。'); }
                 },
                 tickSky() {
                     if (document.hidden) return;
@@ -792,6 +813,7 @@
                             const data = snap.data();
                             if (Array.isArray(data.contractors)) this.settings.contractors = data.contractors;
                             if (Array.isArray(data.managers)) this.settings.managers = data.managers;
+                            if (STAGES.some(s => s.value === data.skyStage)) this.skyStage = data.skyStage;
                         }
                     } catch (e) {
                         console.warn('讀不到包商／管理職設定，先用預設清單：', e.code || e);
@@ -800,7 +822,7 @@
                 async saveSettings(next) {
                     this.isSavingSettings = true;
                     try {
-                        await setDoc(SETTINGS_DOC, { contractors: next.contractors, managers: next.managers, updatedAt: serverTimestamp() });
+                        await setDoc(SETTINGS_DOC, { contractors: next.contractors, managers: next.managers, updatedAt: serverTimestamp() }, { merge: true });
                         this.settings = next;
                         return true;
                     } catch (e) {
@@ -956,10 +978,10 @@
                 handleMouseUp() { this.handleTouchEnd(); },
                 handleMouseLeave() { if(this._isSwiping) this.handleTouchEnd(); },
 
-                generateMonthGrid(targetYear, targetMonth) {
+                generateMonthGrid(targetYear, targetMonth, tasks) {
                     const firstDay = new Date(targetYear, targetMonth, 1).getDay();
                     const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
-                    let monthTasks = this.filteredTasks.filter(task => {
+                    let monthTasks = tasks.filter(task => {
                         let [sY, sM, sD] = task.startDate.split('-');
                         let tStart = new Date(sY, sM - 1, sD);
                         let [eY, eM, eD] = task.endDate.split('-');
@@ -1003,14 +1025,13 @@
                     });
 
                     let days = [];
-                    const terms = solarTerms(targetYear, targetMonth);
                     const weekday = day => new Date(targetYear, targetMonth, day).getDay();
                     
                     for (let i = 0; i < firstDay; i++) days.push({ day: null, dateStr: null, tracks: {}, maxTrack: -1 });
                     for (let i = 1; i <= daysInMonth; i++) {
                         const dateStr = `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
                         const d = new Date(targetYear, targetMonth, i);
-                        let dayData = { day: i, dateStr: dateStr, isWeekend: d.getDay() === 0 || d.getDay() === 6, term: terms[i], tracks: {}, maxTrack: -1 };
+                        let dayData = { day: i, dateStr: dateStr, isWeekend: d.getDay() === 0 || d.getDay() === 6, holiday: holidayName(dateStr), tracks: {}, maxTrack: -1 };
                         let dayUsage = trackUsage[i-1];
                         for (let trackIndex in dayUsage) {
                             let task = monthTasks.find(t => t.id === dayUsage[trackIndex]);

@@ -12,7 +12,6 @@ const SKY = [
     [-18, '#131a2c', '#28324c'], [-9, '#1d2640', '#453f60'], [-3, '#343a5c', '#8d5f6c'], [1, '#b9a9b4', '#f0b48e'],
     [8, '#bccbd2', '#f3d7b4'], [25, '#bdd7e0', '#efe9da'], [60, '#a9d0e2', '#e4efee']
 ];
-const TERMS = ['春分', '清明', '穀雨', '立夏', '小滿', '芒種', '夏至', '小暑', '大暑', '立秋', '處暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒', '立春', '雨水', '驚蟄'];
 
 export const KINDS = {
     clear: { grey: 0, cover: .03, sun: 1 }, partly: { grey: .06, cover: .4, sun: 1 }, overcast: { grey: .6, cover: .95, sun: 0 },
@@ -48,12 +47,6 @@ export function sunAt(date, { lat, lon } = TAIWAN) {
     const half = Math.acos(clamp((Math.sin(-.833 * RAD) - Math.sin(p) * Math.sin(dec)) / (Math.cos(p) * Math.cos(dec)), -1, 1)) / RAD;
     const isDay = Math.abs(ha) < half;
     return { elevation, isDay, progress: isDay ? (ha + half) / (2 * half) : ((ha - half + 360) % 360) / (360 - 2 * half) };
-}
-
-export function solarTerms(year, month) {
-    const found = {}, step = day => Math.floor(solarLongitude(new Date(Date.UTC(year, month, day) - 8 * 3600000)) / 15);
-    for (let day = 1; day <= new Date(year, month + 1, 0).getDate(); day++) if (step(day) !== step(day + 1)) found[day] = TERMS[step(day + 1)];
-    return found;
 }
 
 function colors(elevation, month, kind) {

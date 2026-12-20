@@ -1,6 +1,6 @@
 # 工項進度行事曆
 
-AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（Vue 3 + Tailwind CDN + Firebase），上方的天空圖、天氣和節氣在 `sky.js`（計算）和 `sky-scene.js`（WebGL 繪圖），測試是 `sky.test.mjs`（`./check.sh` 會一起跑）。
+AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（Vue 3 + Tailwind CDN + Firebase），上方的天空圖和天氣在 `sky.js`（計算）和 `sky-scene.js`（WebGL 繪圖），測試是 `sky.test.mjs`（`./check.sh` 會一起跑）。
 
 ## 部署
 - GitHub `DanKuto/Lftc` 的 `main` 一 push，Vercel 專案 `lftc` 就自動部署到正式網址 https://lftc-three.vercel.app/ 。
@@ -11,6 +11,8 @@ AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（
 ## 資料（Firestore 專案 lftc-b0e9b）
 - `tasks`：AP7 工項；`tasks_F25`：F25 工項。頁面同時讀兩個集合，工項的 `site` 欄位標示屬於哪邊。
 - `settings/calendar`：包商（名稱 + 顏色）和管理職清單。所有人可讀，登入才能改（規則在 2026-12-13 加好）。
+- `settings/calendar` 的 `skyStage`：上方圖的廠房外觀（frame／cladding／nearly／done），所有人看到同一個。
+- 放假日在 `holidays.js`（人事行政總處辦公日曆表），每年要補新的一年，沒補 `./check.sh` 會失敗。
 - 程式裡的 `CONFIG.contractors / managers` 只是讀不到設定時的預設值；平常以 `settings/calendar` 為準，改名單要在網頁上改，不是改程式。
 
 ## 功能地圖
@@ -20,6 +22,8 @@ AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（
 | 舊 F25 網址 | `/F25/` | 自動轉到 `/?site=F25` |
 | 月份切換 | 大圖下方右側的箭頭，或左右滑行事曆 | 換月並載入前後月資料 |
 | 天空與天氣 | 最上方大圖 | 依目前時間畫日出、白天、黃昏、星月，依定位天氣畫雲、雨、雷、霧、雪；山的顏色跟著月份換。每 15 分鐘更新，來源 Open-Meteo，座標只取到小數兩位。沒給定位時仍有日夜變化，並顯示重試按鈕 |
+| 廠房外觀 | 登入後，大圖下方「廠房外觀」 | 鋼構／外牆／快完工／已建廠，選了會存到雲端，大家都看到同一個 |
+| 放假日 | 月曆格子 | 國定假日和補假的日期變朱紅，下方標名稱 |
 | 天空預覽 | `/sky-preview.html` | 拖時間、月份、選天氣看天空的樣子，不連資料庫 |
 | 當天工項 | 點月曆日期，在那週下方展開 | 有第幾天、地點、備註等；登入後有已完工、停工、複製、修改、刪除 |
 | 排定新工項 | 右下角黑色＋（登入後） | 施工地點先勾 AP7 或 F25（必勾、只能一個）；修改時改勾另一邊，工項會搬到另一個集合 |
