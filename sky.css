@@ -1,8 +1,0 @@
-.sky-art svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sky-drift { animation: sky-drift 60s ease-in-out infinite alternate; }
-.sky-fall { animation: sky-fall .75s linear infinite; }
-.sky-bolt { opacity: 0; animation: sky-bolt 8s ease-out infinite; }
-@keyframes sky-drift { from { transform: translateX(-14px); } to { transform: translateX(26px); } }
-@keyframes sky-fall { to { transform: translateY(236px); } }
-@keyframes sky-bolt { 0%, 90% { opacity: 0; } 92% { opacity: .9; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .sky-drift, .sky-fall, .sky-bolt { animation: none; } .sky-bolt { opacity: .7; } }

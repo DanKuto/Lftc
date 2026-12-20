@@ -1,6 +1,6 @@
 # 工項進度行事曆
 
-AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（Vue 3 + Tailwind CDN + Firebase），上方的天空圖、天氣和節氣在 `sky.js`／`sky.css`，測試是 `sky.test.mjs`（`./check.sh` 會一起跑）。
+AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（Vue 3 + Tailwind CDN + Firebase），上方的天空圖、天氣和節氣在 `sky.js`（計算）和 `sky-scene.js`（WebGL 繪圖），測試是 `sky.test.mjs`（`./check.sh` 會一起跑）。
 
 ## 部署
 - GitHub `DanKuto/Lftc` 的 `main` 一 push，Vercel 專案 `lftc` 就自動部署到正式網址 https://lftc-three.vercel.app/ 。

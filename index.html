@@ -14,7 +14,6 @@
             stone: { 50: '#faf7f0', 100: '#f1ebdf', 200: '#e9e2d5', 300: '#cfc6b7', 400: '#8a8175', 500: '#756c60', 600: '#5c544a', 700: '#453f38', 800: '#332e29', 900: '#2b2723' }
         }
     } } };</script>
-    <link rel="stylesheet" href="sky.css">
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <style>
         /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成淡底＋同色系深字 */
@@ -63,8 +62,8 @@
 
         <main class="flex-grow flex flex-col">
 
-            <header class="relative h-[236px] overflow-hidden" :style="{ color: sky.ink }" id="sky">
-                <div class="sky-art" v-html="sky.svg"></div>
+            <header class="relative h-[236px] overflow-hidden" :style="{ color: sky.ink, background: sky.gradient, textShadow: sky.halo }" id="sky">
+                <canvas ref="skyCanvas" class="absolute inset-0 w-full h-full" aria-hidden="true"></canvas>
                 <div class="absolute inset-x-0 top-0 pl-5 pr-3 pt-3 flex items-center justify-between gap-2">
                     <div class="text-[11px] tracking-[0.18em] tabular-nums select-none whitespace-nowrap">{{ currentYear }}　現場工進系統</div>
                     <div class="flex items-center gap-2 shrink-0">
@@ -77,15 +76,15 @@
                             </svg>
                             <span v-if="hasActiveFilters" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-seal ring-2 ring-sheet"></span>
                         </button>
-                        <button v-if="!user" @click="showLoginModal = true" class="h-10 px-4 rounded-full bg-sheet/80 text-stone-900 text-xs font-medium active:scale-95 transition">管理登入</button>
-                        <button v-else @click="handleLogout" class="h-10 px-3 rounded-full bg-sheet/80 text-stone-900 text-xs font-medium active:scale-95 transition max-w-[120px] truncate" title="點擊登出">{{ user.email.split('@')[0] }} · 登出</button>
+                        <button v-if="!user" @click="showLoginModal = true" class="h-10 px-4 rounded-full bg-sheet/80 text-stone-900 text-xs font-medium [text-shadow:none] active:scale-95 transition">管理登入</button>
+                        <button v-else @click="handleLogout" class="h-10 px-3 rounded-full bg-sheet/80 text-stone-900 text-xs font-medium [text-shadow:none] active:scale-95 transition max-w-[120px] truncate" title="點擊登出">{{ user.email.split('@')[0] }} · 登出</button>
                     </div>
                 </div>
                 <div class="absolute left-5 top-[64px] flex items-start gap-3 select-none pointer-events-none">
                     <h1 class="num text-[132px] font-light leading-[0.72] tracking-[-0.04em]" :aria-label="(currentMonth + 1) + '月'">{{ currentMonth + 1 }}</h1>
                     <div class="upright font-serif text-[13px] leading-none">{{ monthName }}<span v-if="monthTerm" class="text-[11px] mt-1">{{ monthTerm }}</span></div>
                 </div>
-                <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-[#fffaf2]" id="weather">
+                <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-[#fffaf2] [text-shadow:none]" id="weather">
                     <template v-if="weather">
                         <div class="flex items-baseline gap-2 whitespace-nowrap"><span class="num text-[30px] leading-none">{{ weather.temp }}°</span><span class="text-[14px] font-medium">{{ weather.label }}</span></div>
                         <div class="text-[12px] tabular-nums whitespace-nowrap">{{ weather.min }}–{{ weather.max }}°　降雨機率 {{ weather.rainChance }}%</div>
@@ -502,7 +501,8 @@
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc, serverTimestamp, query, where, getDocs, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
         import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-auth.js";
-        import { renderSky, solarTerms, fetchWeather, locate, TAIWAN } from './sky.js';
+        import { skyState, solarTerms, fetchWeather, locate, TAIWAN } from './sky.js';
+        import { mountSky } from './sky-scene.js';
 
         const firebaseConfig = {
             apiKey: "AIzaSyBW2VjW1_mR7wbdAlAu3wTUOpHU6ZT62bo",
@@ -625,7 +625,7 @@
             },
             computed: {
                 sky() {
-                    return renderSky({ date: this.now, month: this.currentMonth, place: this.place || TAIWAN, kind: this.weather?.kind, wind: this.weather?.wind });
+                    return skyState({ date: this.now, month: this.currentMonth, place: this.place || TAIWAN, kind: this.weather?.kind, wind: this.weather?.wind });
                 },
                 monthName() { return MONTH_NAMES[this.currentMonth] + '月'; },
                 monthTerm() { return Object.values(solarTerms(this.currentYear, this.currentMonth)).at(-1); },
@@ -756,6 +756,8 @@
 
                 this.loadSettings();
 
+                const paintSky = mountSky(this.$refs.skyCanvas, this.sky.scene);
+                if (paintSky) this.$watch('sky', sky => paintSky(sky.scene));
                 this.refreshWeather();
                 setInterval(this.tickSky, 60000);
                 document.addEventListener('visibilitychange', this.tickSky);

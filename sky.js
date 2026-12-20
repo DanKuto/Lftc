@@ -1,10 +1,10 @@
-const W = 372, H = 236, RAD = Math.PI / 180;
+const RAD = Math.PI / 180;
 const DARK = '#2b2723', LIGHT = '#fffaf2';
 export const TAIWAN = { lat: 23.9, lon: 120.7 };
 
 const HILLS = [
     ['#b4c1c8', '#8496a0', '#43545e'], ['#d3b6bb', '#a98a95', '#5d4a58'], ['#d9aaa5', '#b98a8c', '#674f5b'], ['#c3cfa6', '#8fa67c', '#47593f'],
-    ['#b3cda6', '#7ba37c', '#3a5a45'], ['#a9c6ae', '#6f9c86', '#33594d'], ['#9fc6c0', '#5f9794', '#2a5256'], ['#bccb9f', '#83a077', '#3f573f'],
+    ['#b3cda6', '#7ba37c', '#3a5a45'], ['#adc9a8', '#6c9a78', '#325a43'], ['#a6c9ab', '#5f9478', '#2b5345'], ['#bccb9f', '#83a077', '#3f573f'],
     ['#d9a877', '#b27a52', '#5f4132'], ['#dca273', '#ab6a4b', '#5a3a31'], ['#cbb091', '#94796a', '#4c4039'], ['#b9c4c8', '#8798a0', '#46565f']
 ];
 const NOON_SUN = ['#c65a40', '#d9776a', '#e08f86', '#ecb35e', '#efbf5f', '#f1c65f', '#f1bd4e', '#eeb04c', '#dd7a41', '#d4653a', '#cb5f3e', '#c65a40'];
@@ -15,9 +15,9 @@ const SKY = [
 const TERMS = ['春分', '清明', '穀雨', '立夏', '小滿', '芒種', '夏至', '小暑', '大暑', '立秋', '處暑', '白露', '秋分', '寒露', '霜降', '立冬', '小雪', '大雪', '冬至', '小寒', '大寒', '立春', '雨水', '驚蟄'];
 
 export const KINDS = {
-    clear: { grey: 0, clouds: 0, sun: 1 }, partly: { grey: .12, clouds: 3, sun: 1 }, overcast: { grey: .6, clouds: 6, sun: 0 },
-    fog: { grey: .55, clouds: 0, sun: .35 }, drizzle: { grey: .6, clouds: 5, sun: 0, drops: 26 }, rain: { grey: .75, clouds: 6, sun: 0, drops: 60 },
-    heavy: { grey: .9, clouds: 7, sun: 0, drops: 110 }, storm: { grey: 1, clouds: 7, sun: 0, drops: 90, bolt: true }, snow: { grey: .5, clouds: 5, sun: 0, flakes: 46 }
+    clear: { grey: 0, cover: .03, sun: 1 }, partly: { grey: .06, cover: .4, sun: 1 }, overcast: { grey: .6, cover: .95, sun: 0 },
+    fog: { grey: .5, cover: .4, sun: .35, fog: 1 }, drizzle: { grey: .6, cover: .9, sun: 0, rain: .3 }, rain: { grey: .75, cover: .95, sun: 0, rain: .6 },
+    heavy: { grey: .9, cover: 1, sun: 0, rain: 1 }, storm: { grey: 1, cover: 1, sun: 0, rain: .85, storm: 1 }, snow: { grey: .45, cover: .85, sun: 0, snow: 1 }
 };
 const CODES = {
     0: ['晴', 'clear'], 1: ['晴時多雲', 'partly'], 2: ['多雲', 'partly'], 3: ['陰', 'overcast'], 45: ['有霧', 'fog'], 48: ['有霧', 'fog'],
@@ -33,7 +33,6 @@ const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 const lum = h => rgb(h).map(v => v / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
 export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
-const random = seed => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 
 const daysSinceJ2000 = date => date.getTime() / 86400000 - 10957.5;
 const solarLongitude = date => {
@@ -70,49 +69,18 @@ function colors(elevation, month, kind) {
     return { top, bottom, night, back: shade(back, .25), middle: shade(middle, .08), front: shade(front, 0), ink: worst(DARK) >= worst(LIGHT) ? DARK : LIGHT, samples };
 }
 
-const ridge = (y, a, f, p) => {
-    let d = `M0 ${H}`;
-    for (let x = 0; x <= W; x += 6) d += `L${x} ${(y + Math.sin(x * f + p) * a + Math.sin(x * f * 2.3 + p * 2) * a * .42 + Math.sin(x * f * 5.1 + p) * a * .13).toFixed(1)}`;
-    return d + `L${W} ${H}Z`;
-};
-const crane = (x, y, s, color, opacity, night) => `<g transform="translate(${x} ${y}) scale(${s})" stroke="${color}" stroke-opacity="${opacity}" fill="none" stroke-width="1.3"><path d="M0 0V-92M6 0V-92M0 0L6-12L0-24L6-36L0-48L6-60L0-72L6-84M-26-92H86M-26-92V-84H-14V-92M3-108L86-92M3-108L-26-92M3-92V-108M62-92V-58M58-58H66V-52H58Z"/>${night > .5 ? '<g stroke="none" fill="#f0664a"><circle cx="3" cy="-109" r="2.2"/><circle cx="86" cy="-92" r="1.8"/></g>' : ''}</g>`;
+const unit = hex => rgb(hex).map(v => v / 255);
+const moonPhase = date => ((((daysSinceJ2000(date) - 5.26) / 29.530588) % 1) + 1) % 1;
 
-function moon(date, x, y, r, opacity) {
-    const phase = ((((daysSinceJ2000(date) - 5.26) / 29.530588) % 1) + 1) % 1, k = Math.cos(phase * 2 * Math.PI), waxing = phase < .5;
-    const lit = `M0 ${-r}A${r} ${r} 0 0 ${waxing ? 1 : 0} 0 ${r}A${(Math.abs(k) * r).toFixed(2)} ${r} 0 0 ${(k > 0) === waxing ? 0 : 1} 0 ${-r}Z`;
-    return `<g transform="translate(${x} ${y}) rotate(-18)" opacity="${opacity}"><circle r="${r}" fill="#fff6dd" opacity=".1"/><path d="${lit}" fill="#f7edcf"/></g>`;
-}
-
-export function renderSky({ date, month, place = TAIWAN, kind: name = 'clear', wind = 8 }) {
-    const kind = KINDS[name], sun = sunAt(date, place), c = colors(sun.elevation, month, kind), rnd = random(month * 97 + 11);
-    const x = 208 + sun.progress * 130, y = 158 - Math.sin(sun.progress * Math.PI) * 78;
-    const clock = date.getTime() / 1000;
-    let stars = '', clouds = '', fall = '';
-    for (let i = 0; i < 46; i++) stars += `<circle cx="${(rnd() * W).toFixed(1)}" cy="${(rnd() * 130).toFixed(1)}" r="${(.4 + rnd() * .8).toFixed(2)}" opacity="${(.35 + rnd() * .6).toFixed(2)}"/>`;
-    const cloudColor = mix(mix('#ffffff', '#8f9a9f', kind.grey * .75), '#333b4b', c.night * .88);
-    for (let i = 0; i < kind.clouds; i++) {
-        const s = .75 + rnd() * .7, cx = kind.clouds > 3 ? (i / kind.clouds) * 400 - 20 : 190 + i * 62, cy = 34 + rnd() * (kind.clouds > 3 ? 36 : 62), time = 50 + rnd() * 40;
-        clouds += `<g class="sky-drift" style="animation-duration:${time.toFixed(0)}s;animation-delay:-${(clock % (time * 2)).toFixed(0)}s"><g transform="translate(${cx.toFixed(0)} ${cy.toFixed(0)}) scale(${s.toFixed(2)})" fill="${cloudColor}" opacity="${cx < 170 ? .45 : .82}"><ellipse cx="0" cy="8" rx="46" ry="11"/><circle cx="-14" cy="0" r="14"/><circle cx="8" cy="-5" r="18"/><circle cx="26" cy="3" r="11"/></g></g>`;
-    }
-    const pair = body => `<g>${body}</g><g transform="translate(0 ${-H})">${body}</g>`;
-    if (kind.drops) {
-        let drops = '';
-        for (let i = 0; i < kind.drops; i++) { const len = 7 + rnd() * 9, dx = rnd() * (W + 160) - 80, dy = rnd() * H; drops += `M${dx.toFixed(0)} ${dy.toFixed(0)}v${len.toFixed(0)}`; }
-        fall = `<g transform="rotate(${clamp(wind * .7, 4, 26).toFixed(0)} ${W / 2} ${H / 2})"><g class="sky-fall" style="animation-duration:${name === 'drizzle' ? 1.1 : name === 'rain' ? .75 : .55}s"><g stroke="${c.night > .5 ? '#b9c9da' : '#f7fbfc'}" stroke-width="${name === 'drizzle' ? .8 : 1.1}" stroke-linecap="round" opacity="${c.night > .5 ? .5 : .75}">${pair(`<path d="${drops}"/>`)}</g></g></g>`;
-    }
-    if (kind.flakes) {
-        let flakes = '';
-        for (let i = 0; i < kind.flakes; i++) flakes += `<circle cx="${(rnd() * W).toFixed(0)}" cy="${(rnd() * H).toFixed(0)}" r="${(1 + rnd() * 1.8).toFixed(1)}"/>`;
-        fall = `<g class="sky-fall" style="animation-duration:9s"><g fill="#fff" opacity=".85">${pair(flakes)}</g></g>`;
-    }
-    const fog = name === 'fog' ? [96, 128, 160].map((fy, i) => `<rect class="sky-drift" style="animation-duration:${40 + i * 12}s" x="-60" y="${fy}" width="${W + 120}" height="26" rx="13" fill="${mix('#f2f1ec', '#4a5160', c.night)}" opacity=".5" filter="url(#sky-blur)"/>`).join('') : '';
-    const steel = haze => mix(mix(c.front, c.bottom, haze), '#93a0b5', c.night * .55);
-    const body = sun.isDay
-        ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="60" fill="#fff3d6" opacity="${.18 * kind.sun}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="33" fill="${mix('#cf5a3c', NOON_SUN[month], clamp(sun.elevation / 35))}" opacity="${.95 * kind.sun}"/>`
-        : moon(date, x.toFixed(1), y.toFixed(1), 21, kind.sun);
-    const svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMaxYMax slice" aria-hidden="true"><defs><linearGradient id="sky-bg" x2="0" y2="1"><stop stop-color="${c.top}"/><stop offset=".8" stop-color="${c.bottom}"/></linearGradient>${[['b', c.back], ['m', c.middle]].map(([id, color]) => `<linearGradient id="sky-${id}" x2="0" y2="1"><stop stop-color="${color}"/><stop offset="1" stop-color="${mix(color, c.bottom, .6)}"/></linearGradient>`).join('')}<filter id="sky-blur"><feGaussianBlur stdDeviation="7"/></filter><filter id="sky-grain"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2"/><feColorMatrix values="0 0 0 0 .2 0 0 0 0 .17 0 0 0 0 .14 0 0 0 .45 -.2"/></filter></defs>
-<rect width="${W}" height="${H}" fill="url(#sky-bg)"/><g fill="#fff8e6" opacity="${(clamp((-sun.elevation - 5) / 7) * kind.sun).toFixed(2)}">${stars}</g>${body}${kind.bolt ? `<path class="sky-bolt" d="M262 62l-14 34h11l-9 32 25-42h-12l10-24z" fill="#ffe9a8"/>` : ''}<path d="${ridge(146, 17, .016, month + 1)}" fill="url(#sky-b)"/>${clouds}<path d="${ridge(172, 12, .021, (month + 1) * 1.7)}" fill="url(#sky-m)"/>${crane(216, 204, .9, steel(.1), .9, c.night)}${crane(312, 206, .58, steel(.25), .75, c.night)}${fog}${fall}<path d="${ridge(196, 4, .02, (month + 1) * .6 + 1)}" fill="${c.front}"/><rect width="${W}" height="${H}" filter="url(#sky-grain)" opacity=".3"/></svg>`;
-    return { svg, ink: c.ink, front: c.front, samples: c.samples };
+export function skyState({ date, month, place = TAIWAN, kind: name = 'clear', wind = 8 }) {
+    const kind = KINDS[name], sun = sunAt(date, place), c = colors(sun.elevation, month, kind);
+    const scene = {
+        top: unit(c.top), bottom: unit(c.bottom), back: unit(c.back), middle: unit(c.middle), front: unit(c.front),
+        sunColor: unit(mix('#e2633a', NOON_SUN[month], clamp(sun.elevation / 35))), body: [.9 + sun.progress * .52, .36 + Math.sin(sun.progress * Math.PI) * .3],
+        isDay: +sun.isDay, night: c.night, elevation: sun.elevation, phase: moonPhase(date), sunVisible: kind.sun, cover: kind.cover, gloom: kind.grey,
+        rain: kind.rain || 0, snow: kind.snow || 0, fog: kind.fog || 0, storm: kind.storm || 0, wind, seed: month * 3.7 + 1
+    };
+    return { scene, ink: c.ink, halo: `0 0 7px ${c.ink === DARK ? 'rgba(255,250,242,.6)' : 'rgba(16,20,34,.6)'}`, front: c.front, samples: c.samples, gradient: `linear-gradient(${c.top}, ${c.bottom} 82%, ${c.front} 82%)` };
 }
 
 export async function fetchWeather({ lat, lon }) {

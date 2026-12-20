@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { renderSky, solarTerms, sunAt, contrast, KINDS, describeCode, TAIWAN } from './sky.js';
+import { skyState, solarTerms, sunAt, contrast, KINDS, describeCode, TAIWAN } from './sky.js';
 
 const tw = s => new Date(s + '+08:00');
 assert.deepEqual(solarTerms(2026, 11), { 7: '大雪', 22: '冬至' });
@@ -16,8 +16,8 @@ assert.equal(describeCode(63).kind, 'rain');
 let low = { v: 99 }, strip = { v: 99 };
 for (const month of [0, 2, 5, 8, 11]) for (const kind in KINDS) for (let m = 0; m < 1440; m += 10) {
     const date = new Date(tw(`2026-${String(month + 1).padStart(2, '0')}-21T00:00:00`).getTime() + m * 60000);
-    const r = renderSky({ date, month, kind, place: TAIWAN });
-    assert.ok(!/NaN|undefined/.test(r.svg), `${month} ${kind} ${m}`);
+    const r = skyState({ date, month, kind, place: TAIWAN });
+    assert.ok(Object.values(r.scene).flat().every(Number.isFinite), `${month} ${kind} ${m}`);
     const v = Math.min(...r.samples.map(s => contrast(r.ink, s))), w = contrast('#fffaf2', r.front);
     if (v < low.v) low = { v, month, kind, m };
     if (w < strip.v) strip = { v: w, month, kind, m };
