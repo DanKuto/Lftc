@@ -5,12 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>工程執行紀錄系統 v51.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config = { theme: { extend: { fontFamily: { sans: ['"Noto Sans TC"', 'system-ui', 'sans-serif'] } } } };</script>
+    <script>tailwind.config = { theme: { extend: {
+        fontFamily: { sans: ['Inter', '"Noto Sans TC"', 'system-ui', 'sans-serif'] },
+        colors: {
+            canvas: '#0a0a0b', surface1: '#0f1011', surface2: '#141516', surface3: '#18191a', surface4: '#1d1e20',
+            hairline: '#23252a', hairline2: '#34343a',
+            ink: '#f7f8f8', ink2: '#d0d6e0', ink3: '#8a8f98', ink4: '#62666d',
+            primary: '#5e6ad2', primaryhover: '#828fff', primaryfocus: '#5e69d1', success: '#27a644'
+        }
+    } } };</script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
     <style>
-        /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成低彩度的淡色 */
+        /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成低彩度的淡色（色塊上的文字固定用深色，跟主題明暗無關） */
         .cbg-red-500 { background-color: #dba19c; }
         .cbg-rose-500 { background-color: #dca6b3; }
         .cbg-pink-400 { background-color: #e6bccd; }
@@ -30,14 +39,14 @@
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
         .highlight-flash { animation: flash 1.5s ease-out; }
         @keyframes flash {
-            0% { box-shadow: 0 0 0 4px rgba(28, 25, 23, 0.55); transform: scale(1.02); }
-            50% { box-shadow: 0 0 0 4px rgba(28, 25, 23, 0.25); transform: scale(1.0); }
-            100% { box-shadow: 0 0 0 0px rgba(28, 25, 23, 0); }
+            0% { box-shadow: 0 0 0 4px rgba(94, 106, 210, 0.55); transform: scale(1.02); }
+            50% { box-shadow: 0 0 0 4px rgba(94, 106, 210, 0.25); transform: scale(1.0); }
+            100% { box-shadow: 0 0 0 0px rgba(94, 106, 210, 0); }
         }
         [v-cloak] { display: none; }
-        input::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; }
+        input::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; filter: invert(1); }
         .calendar-track { height: 16px; position: relative; }
-        .panel-btn { height: 32px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; transition: transform .1s; }
+        .panel-btn { height: 32px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; transition: transform .1s; }
         .panel-btn:active { transform: scale(0.95); }
         .day-panel { animation: panelIn .22s ease-out; }
         @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
@@ -45,95 +54,95 @@
         .header-transition { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     </style>
 </head>
-<body class="bg-stone-200/60 font-sans text-stone-800 antialiased scroll-smooth overflow-x-hidden">
-    <div id="app" v-cloak class="max-w-md mx-auto bg-[#faf9f6] min-h-screen shadow-xl flex flex-col relative overflow-x-hidden pb-24">
+<body class="bg-canvas font-sans text-ink antialiased scroll-smooth overflow-x-hidden">
+    <div id="app" v-cloak class="max-w-md mx-auto bg-canvas min-h-screen shadow-xl flex flex-col relative overflow-x-hidden pb-24 sm:border-x sm:border-hairline">
 
         <main class="flex-grow flex flex-col pt-5">
 
             <div class="px-4 relative z-30">
                 <div class="flex items-start justify-between">
                     <div class="min-w-0">
-                        <div class="text-[11px] tracking-[0.18em] text-stone-400 tabular-nums select-none">{{ currentYear }} · 現場工進系統</div>
+                        <div class="text-[11px] tracking-[0.18em] text-ink3 tabular-nums select-none">{{ currentYear }} · 現場工進系統</div>
                         <div class="flex items-center gap-0.5 mt-0.5">
-                            <h1 class="text-[40px] leading-none font-bold tracking-tight text-stone-900 tabular-nums select-none">{{ currentMonth + 1 }}月</h1>
-                            <button @click="executeSwipeAnimation(-1)" class="ml-1 w-8 h-9 flex items-center justify-center text-stone-400 hover:text-stone-900 text-lg active:scale-90 transition" aria-label="上個月">〈</button>
-                            <button @click="executeSwipeAnimation(1)" class="w-8 h-9 flex items-center justify-center text-stone-400 hover:text-stone-900 text-lg active:scale-90 transition" aria-label="下個月">〉</button>
+                            <h1 class="text-[40px] leading-none font-semibold tracking-tight text-ink tabular-nums select-none">{{ currentMonth + 1 }}月</h1>
+                            <button @click="executeSwipeAnimation(-1)" class="ml-1 w-8 h-9 flex items-center justify-center text-ink4 hover:text-ink text-lg active:scale-90 transition" aria-label="上個月">〈</button>
+                            <button @click="executeSwipeAnimation(1)" class="w-8 h-9 flex items-center justify-center text-ink4 hover:text-ink text-lg active:scale-90 transition" aria-label="下個月">〉</button>
                         </div>
                     </div>
                     <div class="flex items-center gap-2 pt-1 shrink-0">
-                        <span v-if="!isOnline" class="text-[10px] text-amber-600 font-bold">離線暫存</span>
-                        <span v-if="isLoadingHistory" class="animate-spin text-sm text-stone-400" title="載入資料...">◌</span>
-                        <button @click="showFilters = !showFilters" class="relative w-10 h-10 rounded-full flex items-center justify-center border transition active:scale-95"
-                                :class="showFilters ? 'bg-stone-900 border-stone-900 text-white' : 'bg-white border-stone-200 text-stone-700'" aria-label="搜尋與篩選">
+                        <span v-if="!isOnline" class="text-[10px] text-amber-400 font-bold">離線暫存</span>
+                        <span v-if="isLoadingHistory" class="animate-spin text-sm text-ink4" title="載入資料...">◌</span>
+                        <button @click="showFilters = !showFilters" class="relative w-10 h-10 rounded-md flex items-center justify-center border transition active:scale-95"
+                                :class="showFilters ? 'bg-primary border-primary text-white' : 'bg-surface1 border-hairline text-ink3'" aria-label="搜尋與篩選">
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-[18px] h-[18px]">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
                             </svg>
-                            <span v-if="hasActiveFilters" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white"></span>
+                            <span v-if="hasActiveFilters" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary ring-2 ring-canvas"></span>
                         </button>
-                        <button v-if="!user" @click="showLoginModal = true" class="h-10 px-4 rounded-full bg-stone-900 text-white text-xs font-bold active:scale-95 transition">管理登入</button>
-                        <button v-else @click="handleLogout" class="h-10 px-3 rounded-full bg-white border border-stone-200 text-stone-700 text-xs font-bold active:scale-95 transition max-w-[120px] truncate" title="點擊登出">{{ user.email.split('@')[0] }} · 登出</button>
+                        <button v-if="!user" @click="showLoginModal = true" class="h-10 px-4 rounded-md bg-primary text-white text-xs font-bold active:scale-95 transition hover:bg-primaryhover">管理登入</button>
+                        <button v-else @click="handleLogout" class="h-10 px-3 rounded-md bg-surface1 border border-hairline text-ink3 text-xs font-bold active:scale-95 transition max-w-[120px] truncate" title="點擊登出">{{ user.email.split('@')[0] }} · 登出</button>
                     </div>
                 </div>
 
                 <div class="flex gap-1.5 mt-4" id="site-filter">
                     <button v-for="opt in siteOptions" :key="opt.value" @click="setSiteFilter(opt.value)"
                             class="px-4 h-8 text-[13px] font-bold rounded-full border transition active:scale-95"
-                            :class="siteFilter === opt.value ? 'bg-stone-900 border-stone-900 text-white' : 'bg-transparent border-stone-300 text-stone-500 hover:text-stone-800'">
+                            :class="siteFilter === opt.value ? 'bg-surface3 border-hairline2 text-ink' : 'bg-transparent border-hairline text-ink3 hover:text-ink'">
                         {{ opt.label }}
                     </button>
                 </div>
 
-                <div v-show="showFilters" class="mt-3 bg-white rounded-2xl border border-stone-200 p-3 space-y-3" id="filter-panel">
+                <div v-show="showFilters" class="mt-3 bg-surface1 rounded-xl border border-hairline p-3 space-y-3" id="filter-panel">
                     <div class="flex justify-between items-center">
-                        <span class="font-bold text-stone-800 text-sm">搜尋與篩選 <span v-if="hasActiveFilters" class="ml-1 bg-stone-900 text-white px-2 py-0.5 rounded-full text-[10px] font-normal">已套用</span></span>
-                        <button @click="showFilters = false" class="text-stone-400 text-xs hover:text-stone-700">收起 ▲</button>
+                        <span class="font-bold text-ink text-sm">搜尋與篩選 <span v-if="hasActiveFilters" class="ml-1 bg-primary text-white px-2 py-0.5 rounded-full text-[10px] font-normal">已套用</span></span>
+                        <button @click="showFilters = false" class="text-ink4 text-xs hover:text-ink">收起 ▲</button>
                     </div>
-                        <input type="text" v-model="filters.keyword" @keyup.enter="applyFilters" placeholder="輸入關鍵字後點擊搜尋..." class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2.5 text-xs shadow-inner focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
-                        
+                        <input type="text" v-model="filters.keyword" @keyup.enter="applyFilters" placeholder="輸入關鍵字後點擊搜尋..." class="w-full bg-surface2 border border-hairline rounded-lg p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-primaryfocus font-normal text-ink placeholder-ink4">
+
                         <div class="grid grid-cols-2 gap-2 text-xs">
-                            <select v-model="filters.contractor" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                            <select v-model="filters.contractor" class="bg-surface2 border border-hairline rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-primaryfocus font-normal text-ink">
                                 <option value="">所有包商</option>
                                 <option v-for="c in contractorNames" :value="c">{{ c }}</option>
                             </select>
-                            <select v-model="filters.manager" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                            <select v-model="filters.manager" class="bg-surface2 border border-hairline rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-primaryfocus font-normal text-ink">
                                 <option value="">所有管理職</option>
                                 <option v-for="m in managerList" :value="m">{{ m }}</option>
                             </select>
-                            <select v-model="filters.phase" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                            <select v-model="filters.phase" class="bg-surface2 border border-hairline rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-primaryfocus font-normal text-ink">
                                 <option value="">所有廠區 (工區/廠區)</option>
                                 <option value="工區">工區</option>
                                 <option value="廠區">廠區</option>
                             </select>
-                            <select v-model="filters.status" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                            <select v-model="filters.status" class="bg-surface2 border border-hairline rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-primaryfocus font-normal text-ink">
                                 <option value="all">所有狀態</option>
                                 <option value="active">進行中</option>
                                 <option value="completed">已完工 / 已停工</option>
                             </select>
-                            
-                            <div class="col-span-2 bg-stone-50 border border-stone-200 rounded-lg focus-within:ring-2 focus-within:ring-stone-400 p-2 flex flex-col gap-1.5">
-                                <div class="text-stone-500 font-normal text-xs flex justify-between items-center">
+
+                            <div class="col-span-2 bg-surface2 border border-hairline rounded-lg focus-within:ring-2 focus-within:ring-primaryfocus p-2 flex flex-col gap-1.5">
+                                <div class="text-ink3 font-normal text-xs flex justify-between items-center">
                                     <span class="flex items-center">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-3.5 h-3.5 mr-1 text-stone-400">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-3.5 h-3.5 mr-1 text-ink4">
                                           <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
                                         </svg>
                                         篩選期間
                                     </span>
-                                    <button v-if="filters.startDate || filters.endDate" @click="filters.startDate=''; filters.endDate=''" class="text-stone-400 hover:text-red-500 font-normal px-1" title="清除日期">✕ 清除</button>
+                                    <button v-if="filters.startDate || filters.endDate" @click="filters.startDate=''; filters.endDate=''" class="text-ink4 hover:text-red-400 font-normal px-1" title="清除日期">✕ 清除</button>
                                 </div>
                                 <div class="flex items-center gap-2">
-                                    <input type="date" v-model="filters.startDate" class="w-full bg-white border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
-                                    <span class="text-stone-400 font-normal text-[10px]">至</span>
-                                    <input type="date" v-model="filters.endDate" class="w-full bg-white border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
+                                    <input type="date" v-model="filters.startDate" class="w-full bg-surface1 border border-hairline rounded p-1.5 focus:outline-none text-ink text-[11px] font-normal">
+                                    <span class="text-ink4 font-normal text-[10px]">至</span>
+                                    <input type="date" v-model="filters.endDate" class="w-full bg-surface1 border border-hairline rounded p-1.5 focus:outline-none text-ink text-[11px] font-normal">
                                 </div>
                             </div>
                         </div>
-                        
-                        <div class="flex gap-2 pt-2 border-t border-stone-100">
-                            <button @click="resetFilters" class="w-1/5 shrink-0 bg-stone-100 text-stone-600 py-2 rounded-lg font-normal text-xs hover:bg-stone-200 active:scale-95 transition-all">重置</button>
-                            <button @click="applyFilters" class="w-2/5 bg-stone-900 text-white py-2 rounded-lg font-bold text-xs hover:bg-stone-700 flex items-center justify-center active:scale-95 transition-all">
+
+                        <div class="flex gap-2 pt-2 border-t border-hairline">
+                            <button @click="resetFilters" class="w-1/5 shrink-0 bg-surface2 text-ink3 py-2 rounded-lg font-normal text-xs hover:bg-surface3 active:scale-95 transition-all">重置</button>
+                            <button @click="applyFilters" class="w-2/5 bg-primary text-white py-2 rounded-lg font-bold text-xs hover:bg-primaryhover flex items-center justify-center active:scale-95 transition-all">
                                 執行搜尋
                             </button>
-                            <button @click="exportExcel" class="w-2/5 bg-white border border-stone-900 text-stone-900 py-2 rounded-lg font-bold text-xs hover:bg-stone-50 flex items-center justify-center active:scale-95 transition-all">
+                            <button @click="exportExcel" class="w-2/5 bg-surface1 border border-hairline2 text-ink py-2 rounded-lg font-bold text-xs hover:bg-surface2 flex items-center justify-center active:scale-95 transition-all">
                                 匯出EXCEL
                             </button>
                         </div>
@@ -141,8 +150,8 @@
             </div>
 
             <div class="px-2 mt-4 relative z-10">
-                <div class="grid grid-cols-7 text-center text-[11px] text-stone-400 mb-1 select-none">
-                    <div v-for="(w, wi) in weekdayLabels" :key="wi" :class="wi === 0 || wi === 6 ? 'text-stone-300' : ''">{{ w }}</div>
+                <div class="grid grid-cols-7 text-center text-[11px] text-ink4 mb-1 select-none">
+                    <div v-for="(w, wi) in weekdayLabels" :key="wi" :class="wi === 0 || wi === 6 ? 'text-ink4/50' : ''">{{ w }}</div>
                 </div>
 
                 <div class="relative w-full overflow-hidden touch-pan-y" ref="calendarViewport"
@@ -155,14 +164,14 @@
 
                         <div v-for="(gridInfo, mIndex) in threeMonthsGrids" :key="mIndex" class="w-1/3 select-none">
                             <template v-for="(week, wIndex) in toWeeks(gridInfo)" :key="wIndex">
-                                <div class="grid grid-cols-7 border-t border-stone-200/80">
+                                <div class="grid grid-cols-7 border-t border-hairline">
                                     <div v-for="(day, index) in week" :key="index"
                                          class="min-h-[78px] pt-1 pb-1.5 flex flex-col overflow-visible"
                                          :class="day.day ? 'cursor-pointer' : ''"
                                          @click="selectDay(day)">
                                         <div v-if="day.day" class="flex justify-center mb-1">
                                             <span class="text-[13px] w-6 h-6 flex items-center justify-center rounded-full tabular-nums pointer-events-none transition-colors"
-                                                  :class="isToday(day.dateStr) ? 'bg-stone-900 text-white font-bold' : (selectedDate === day.dateStr ? 'bg-stone-300/80 text-stone-900 font-bold' : (day.isWeekend ? 'text-stone-300' : 'text-stone-700'))">{{ day.day }}</span>
+                                                  :class="isToday(day.dateStr) ? 'bg-primary text-white font-bold' : (selectedDate === day.dateStr ? 'bg-surface3 text-ink font-bold' : (day.isWeekend ? 'text-ink4/50' : 'text-ink2'))">{{ day.day }}</span>
                                         </div>
 
                                         <div class="flex-grow flex flex-col relative w-full">
@@ -180,26 +189,26 @@
                                 </div>
 
                                 <div v-if="mIndex === 1 && selectedDate && week.some(d => d.dateStr === selectedDate)"
-                                     class="day-panel bg-[#efeee9] rounded-2xl mx-0.5 mb-2 p-3 cursor-default" id="day-panel"
+                                     class="day-panel bg-surface1 border border-hairline rounded-xl mx-0.5 mb-2 p-3 cursor-default" id="day-panel"
                                      @touchstart.stop @mousedown.stop>
                                     <div class="flex items-center justify-between">
-                                        <div class="text-[17px] font-bold text-stone-900 tabular-nums">{{ panelTitle }}</div>
+                                        <div class="text-[17px] font-bold text-ink tabular-nums">{{ panelTitle }}</div>
                                         <div class="flex items-center gap-2">
-                                            <button v-if="user" @click="openNewModalOn(selectedDate)" class="w-8 h-8 rounded-full bg-stone-900 text-white text-lg leading-none flex items-center justify-center active:scale-95" title="在這天排新工項">＋</button>
-                                            <button @click="selectedDate = null" class="w-8 h-8 rounded-full bg-white text-stone-500 text-sm flex items-center justify-center active:scale-95" title="收起">✕</button>
+                                            <button v-if="user" @click="openNewModalOn(selectedDate)" class="w-8 h-8 rounded-md bg-primary text-white text-lg leading-none flex items-center justify-center active:scale-95 hover:bg-primaryhover" title="在這天排新工項">＋</button>
+                                            <button @click="selectedDate = null" class="w-8 h-8 rounded-md bg-surface2 text-ink3 text-sm flex items-center justify-center active:scale-95" title="收起">✕</button>
                                         </div>
                                     </div>
 
-                                    <div v-if="selectedDayTasks.length === 0" class="text-center text-stone-400 text-sm py-5">這天沒有排工項</div>
+                                    <div v-if="selectedDayTasks.length === 0" class="text-center text-ink4 text-sm py-5">這天沒有排工項</div>
 
                                     <template v-else>
                                         <div class="mt-3 relative">
-                                            <div class="grid grid-cols-7 text-center text-[10px] text-stone-400 tabular-nums mb-1">
-                                                <div v-for="ws in selectedWeek" :key="ws" :class="ws === selectedDate ? 'text-stone-900 font-bold' : ''">{{ Number(ws.slice(8)) }}</div>
+                                            <div class="grid grid-cols-7 text-center text-[10px] text-ink4 tabular-nums mb-1">
+                                                <div v-for="ws in selectedWeek" :key="ws" :class="ws === selectedDate ? 'text-ink font-bold' : ''">{{ Number(ws.slice(8)) }}</div>
                                             </div>
                                             <div class="relative">
                                                 <div class="absolute inset-0 grid grid-cols-7 pointer-events-none">
-                                                    <div v-for="ws in selectedWeek" :key="'bg'+ws" class="rounded-md" :class="ws === selectedDate ? 'bg-white/80' : ''"></div>
+                                                    <div v-for="ws in selectedWeek" :key="'bg'+ws" class="rounded-md" :class="ws === selectedDate ? 'bg-surface2' : ''"></div>
                                                 </div>
                                                 <div class="relative grid grid-cols-7 gap-y-[5px] py-1">
                                                     <div v-for="task in selectedDayTasks" :key="'span-'+task.id" class="h-[6px] rounded-full mx-[3px]"
@@ -209,56 +218,56 @@
                                         </div>
 
                                         <div class="mt-3 space-y-2">
-                                            <div v-for="task in selectedDayTasks" :key="'panel-'+task.id" class="bg-white rounded-xl p-3 flex gap-3">
+                                            <div v-for="task in selectedDayTasks" :key="'panel-'+task.id" class="bg-surface2 border border-hairline rounded-xl p-3 flex gap-3">
                                                 <div class="w-11 shrink-0 text-center pt-0.5">
-                                                    <div class="text-[10px] text-stone-400">第</div>
-                                                    <div class="text-[26px] font-light leading-none tabular-nums text-stone-900">{{ workDayIndex(task, selectedDate) }}</div>
-                                                    <div class="text-[10px] text-stone-400 mt-1 whitespace-nowrap">天 · 共 {{ totalWorkDays(task) }}</div>
+                                                    <div class="text-[10px] text-ink4">第</div>
+                                                    <div class="text-[26px] font-light leading-none tabular-nums text-ink">{{ workDayIndex(task, selectedDate) }}</div>
+                                                    <div class="text-[10px] text-ink4 mt-1 whitespace-nowrap">天 · 共 {{ totalWorkDays(task) }}</div>
                                                 </div>
                                                 <div class="w-[3px] rounded-full shrink-0" :class="getContractorColor(task.contractor)"></div>
                                                 <div class="min-w-0 flex-grow">
                                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                                        <span class="text-[16px] font-bold text-stone-900 leading-tight">{{ task.contractor || '未指定' }}</span>
-                                                        <span class="text-[15px] text-stone-700 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
+                                                        <span class="text-[16px] font-bold text-ink leading-tight">{{ task.contractor || '未指定' }}</span>
+                                                        <span class="text-[15px] text-ink2 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
                                                         <span class="text-[10px] font-bold px-1.5 py-0.5 rounded" :class="siteBadgeClass(task.site)">{{ task.site }}</span>
-                                                        <span v-if="task.isSuspended" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-50 text-rose-600">停工</span>
-                                                        <span v-else-if="task.isCompleted" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">已完工</span>
-                                                        <span v-else-if="task.completedDays && task.completedDays.includes(selectedDate)" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">當天完工</span>
+                                                        <span v-if="task.isSuspended" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500/15 text-red-300">停工</span>
+                                                        <span v-else-if="task.isCompleted" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface3 text-ink3">已完工</span>
+                                                        <span v-else-if="task.completedDays && task.completedDays.includes(selectedDate)" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-surface3 text-ink3">當天完工</span>
                                                     </div>
-                                                    <div class="text-[12px] text-stone-500 mt-0.5 leading-snug">
+                                                    <div class="text-[12px] text-ink3 mt-0.5 leading-snug">
                                                         <span v-for="(loc, li) in getLocations(task)" :key="li">{{ li ? '、' : '' }}{{ loc.phase }} {{ loc.building }} {{ loc.floor !== '無' ? loc.floor : '' }}</span>
                                                     </div>
-                                                    <div class="text-[11px] text-stone-400 tabular-nums mt-0.5">{{ formatDateWithDay(task.startDate) }}<template v-if="task.startDate !== task.endDate"> – {{ formatDateWithDay(task.endDate) }}</template></div>
+                                                    <div class="text-[11px] text-ink4 tabular-nums mt-0.5">{{ formatDateWithDay(task.startDate) }}<template v-if="task.startDate !== task.endDate"> – {{ formatDateWithDay(task.endDate) }}</template></div>
 
-                                                    <div class="mt-2 pt-2 border-t border-stone-100 space-y-1 text-[13px]">
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-400">施工項目</span><span class="text-stone-800">{{ task.subItems && task.subItems.length ? task.subItems.join('、') : '無' }}</span></div>
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-400">備註</span><span class="text-stone-800 whitespace-pre-wrap">{{ task.remark || '無' }}</span></div>
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-400">應辦</span><span class="text-stone-800">{{ task.permits && task.permits.length ? task.permits.join('、') : '無' }}</span></div>
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-400">管理職</span><span class="text-stone-800">{{ task.managers && task.managers.length ? task.managers.join(' ') : '未指定' }}</span></div>
-                                                        <div v-if="task.isSuspended && task.suspendReason" class="flex"><span class="w-[60px] shrink-0 text-rose-400">停工原因</span><span class="text-rose-700">{{ task.suspendReason }}</span></div>
+                                                    <div class="mt-2 pt-2 border-t border-hairline space-y-1 text-[13px]">
+                                                        <div class="flex"><span class="w-[60px] shrink-0 text-ink4">施工項目</span><span class="text-ink2">{{ task.subItems && task.subItems.length ? task.subItems.join('、') : '無' }}</span></div>
+                                                        <div class="flex"><span class="w-[60px] shrink-0 text-ink4">備註</span><span class="text-ink2 whitespace-pre-wrap">{{ task.remark || '無' }}</span></div>
+                                                        <div class="flex"><span class="w-[60px] shrink-0 text-ink4">應辦</span><span class="text-ink2">{{ task.permits && task.permits.length ? task.permits.join('、') : '無' }}</span></div>
+                                                        <div class="flex"><span class="w-[60px] shrink-0 text-ink4">管理職</span><span class="text-ink2">{{ task.managers && task.managers.length ? task.managers.join(' ') : '未指定' }}</span></div>
+                                                        <div v-if="task.isSuspended && task.suspendReason" class="flex"><span class="w-[60px] shrink-0 text-red-400">停工原因</span><span class="text-red-300">{{ task.suspendReason }}</span></div>
                                                     </div>
 
-                                                    <div v-if="user" class="flex flex-wrap gap-1.5 pt-2.5 mt-2 border-t border-stone-100">
+                                                    <div v-if="user" class="flex flex-wrap gap-1.5 pt-2.5 mt-2 border-t border-hairline">
                                                         <template v-if="!isTaskCompleted(task)">
                                                             <template v-if="!task.showCompleteOptions">
-                                                                <button v-if="hasTodayCompleted(task)" @click.stop="toggleTodayComplete(task)" class="panel-btn border border-stone-300 text-stone-700">↩️ 取消當天</button>
-                                                                <button v-else @click.stop="task.showCompleteOptions = true" class="panel-btn bg-stone-900 text-white">已完工</button>
-                                                                <button @click.stop="toggleSuspendStatus(task)" class="panel-btn border border-stone-300 text-rose-600">停工</button>
-                                                                <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn border border-stone-300 text-stone-700">複製</button>
-                                                                <button @click.stop="openEditModal(task)" class="panel-btn border border-stone-300 text-stone-700">修改</button>
-                                                                <button @click.stop="confirmDelete(task)" class="panel-btn border border-stone-300 text-rose-600">刪除</button>
+                                                                <button v-if="hasTodayCompleted(task)" @click.stop="toggleTodayComplete(task)" class="panel-btn border border-hairline2 text-ink2">↩️ 取消當天</button>
+                                                                <button v-else @click.stop="task.showCompleteOptions = true" class="panel-btn bg-primary text-white">已完工</button>
+                                                                <button @click.stop="toggleSuspendStatus(task)" class="panel-btn border border-hairline2 text-red-400">停工</button>
+                                                                <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn border border-hairline2 text-ink2">複製</button>
+                                                                <button @click.stop="openEditModal(task)" class="panel-btn border border-hairline2 text-ink2">修改</button>
+                                                                <button @click.stop="confirmDelete(task)" class="panel-btn border border-hairline2 text-red-400">刪除</button>
                                                             </template>
                                                             <template v-else>
-                                                                <button @click.stop="toggleTodayComplete(task)" class="panel-btn bg-stone-900 text-white">當天完工</button>
-                                                                <button @click.stop="toggleCompleteStatus(task)" class="panel-btn bg-stone-900 text-white">工項完工</button>
-                                                                <button @click.stop="task.showCompleteOptions = false" class="panel-btn border border-stone-300 text-stone-700">✕</button>
+                                                                <button @click.stop="toggleTodayComplete(task)" class="panel-btn bg-primary text-white">當天完工</button>
+                                                                <button @click.stop="toggleCompleteStatus(task)" class="panel-btn bg-primary text-white">工項完工</button>
+                                                                <button @click.stop="task.showCompleteOptions = false" class="panel-btn border border-hairline2 text-ink2">✕</button>
                                                             </template>
                                                         </template>
                                                         <template v-else>
-                                                            <button v-if="task.isSuspended && canToggleSuspend(task)" @click.stop="toggleSuspendStatus(task)" class="panel-btn border border-stone-300 text-stone-700">↩️ 取消停工</button>
-                                                            <button v-else-if="!task.isSuspended && task.isCompleted && canToggleComplete(task)" @click.stop="toggleCompleteStatus(task)" class="panel-btn border border-stone-300 text-stone-700">↩️ 取消完工</button>
-                                                            <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn border border-stone-300 text-stone-700">複製</button>
-                                                            <button @click.stop="confirmDelete(task)" class="panel-btn border border-stone-300 text-rose-600">刪除</button>
+                                                            <button v-if="task.isSuspended && canToggleSuspend(task)" @click.stop="toggleSuspendStatus(task)" class="panel-btn border border-hairline2 text-ink2">↩️ 取消停工</button>
+                                                            <button v-else-if="!task.isSuspended && task.isCompleted && canToggleComplete(task)" @click.stop="toggleCompleteStatus(task)" class="panel-btn border border-hairline2 text-ink2">↩️ 取消完工</button>
+                                                            <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn border border-hairline2 text-ink2">複製</button>
+                                                            <button @click.stop="confirmDelete(task)" class="panel-btn border border-hairline2 text-red-400">刪除</button>
                                                         </template>
                                                     </div>
                                                 </div>
@@ -267,33 +276,33 @@
                                     </template>
                                 </div>
                             </template>
-                            <div class="border-t border-stone-200/80"></div>
+                            <div class="border-t border-hairline"></div>
                         </div>
                     </div>
                 </div>
             </div>
         </main>
 
-        <button v-if="user" @click="openNewModal" class="fixed bottom-6 right-6 w-14 h-14 bg-stone-900 text-white rounded-full shadow-[0_10px_25px_-6px_rgba(0,0,0,0.45)] flex items-center justify-center text-3xl font-light z-40 hover:bg-stone-700 hover:scale-105 transition-all"> + </button>
+        <button v-if="user" @click="openNewModal" class="fixed bottom-6 right-6 w-14 h-14 bg-primary text-white rounded-2xl shadow-[0_10px_25px_-6px_rgba(94,106,210,0.55)] flex items-center justify-center text-3xl font-light z-40 hover:bg-primaryhover hover:scale-105 transition-all"> + </button>
 
-        <div v-if="showLoginModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div class="bg-white w-full max-w-sm rounded-3xl p-6 shadow-2xl">
-                <h2 class="text-xl font-bold text-stone-800 mb-4">🔐 管理員登入</h2>
+        <div v-if="showLoginModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div class="bg-surface1 border border-hairline w-full max-w-sm rounded-2xl p-6 shadow-2xl">
+                <h2 class="text-xl font-bold text-ink mb-4">🔐 管理員登入</h2>
                 <form @submit.prevent="handleLogin" class="space-y-4">
                     <div>
-                        <label class="block text-xs font-bold text-stone-500 mb-1">電子郵件</label>
-                        <input type="email" v-model="loginForm.email" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                        <label class="block text-xs font-bold text-ink3 mb-1">電子郵件</label>
+                        <input type="email" v-model="loginForm.email" required class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink focus:ring-2 focus:ring-primaryfocus outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-stone-500 mb-1">密碼</label>
-                        <input type="password" v-model="loginForm.password" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                        <label class="block text-xs font-bold text-ink3 mb-1">密碼</label>
+                        <input type="password" v-model="loginForm.password" required class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink focus:ring-2 focus:ring-primaryfocus outline-none">
                     </div>
-                    <div v-if="loginForm.error" class="text-xs text-red-500 font-bold bg-red-50 p-2 rounded border border-red-100">
+                    <div v-if="loginForm.error" class="text-xs text-red-300 font-bold bg-red-500/10 p-2 rounded border border-red-500/30">
                         ⚠️ {{ loginForm.error }}
                     </div>
                     <div class="flex gap-3 pt-2">
-                        <button type="button" @click="showLoginModal = false" class="w-1/3 bg-stone-100 text-stone-600 font-bold py-3 rounded-xl hover:bg-stone-200 transition-colors">取消</button>
-                        <button type="submit" class="w-2/3 bg-stone-900 text-white font-bold py-3 rounded-xl hover:bg-stone-700 active:scale-95 transition-all" :disabled="isLoggingIn">
+                        <button type="button" @click="showLoginModal = false" class="w-1/3 bg-surface2 text-ink3 font-bold py-3 rounded-lg hover:bg-surface3 transition-colors">取消</button>
+                        <button type="submit" class="w-2/3 bg-primary text-white font-bold py-3 rounded-lg hover:bg-primaryhover active:scale-95 transition-all" :disabled="isLoggingIn">
                             {{ isLoggingIn ? '驗證中...' : '登入系統' }}
                         </button>
                     </div>
@@ -301,57 +310,57 @@
             </div>
         </div>
 
-        <div v-if="showModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-end z-50">
-            <div class="bg-white w-full rounded-t-3xl p-6 max-h-[90vh] overflow-y-auto">
+        <div v-if="showModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-end z-50">
+            <div class="bg-surface1 border-t border-hairline w-full rounded-t-2xl p-6 max-h-[90vh] overflow-y-auto">
                 <div class="flex justify-between items-center mb-6">
-                    <h2 class="text-xl font-bold text-stone-800">{{ editingTaskId ? '✏️ 修改排程' : '📅 排定新工項' }}</h2>
-                    <button @click="showModal = false" class="text-stone-400 bg-stone-100 rounded-full w-8 h-8 flex items-center justify-center text-xl font-bold hover:bg-stone-200 hover:text-stone-600 transition-colors">&times;</button>
+                    <h2 class="text-xl font-bold text-ink">{{ editingTaskId ? '✏️ 修改排程' : '📅 排定新工項' }}</h2>
+                    <button @click="showModal = false" class="text-ink3 bg-surface2 rounded-md w-8 h-8 flex items-center justify-center text-xl font-bold hover:bg-surface3 hover:text-ink transition-colors">&times;</button>
                 </div>
-                
+
                 <form @submit.prevent="saveTask" class="space-y-4">
                     <div>
-                        <label class="block text-xs font-bold text-stone-500 mb-1">開始日期</label>
-                        <input v-model="newTask.startDate" type="date" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base mb-2 focus:ring-2 focus:ring-stone-400 outline-none">
-                        <div class="flex items-center gap-4 bg-stone-50 border border-stone-200 p-2 rounded-lg">
+                        <label class="block text-xs font-bold text-ink3 mb-1">開始日期</label>
+                        <input v-model="newTask.startDate" type="date" required class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink mb-2 focus:ring-2 focus:ring-primaryfocus outline-none">
+                        <div class="flex items-center gap-4 bg-surface2 border border-hairline p-2 rounded-lg">
                             <label class="flex items-center cursor-pointer">
-                                <input type="checkbox" v-model="newTask.includeSaturday" class="w-4 h-4 rounded border-stone-300 text-stone-900">
-                                <span class="ml-2 text-xs font-bold text-stone-600">週六施工</span>
+                                <input type="checkbox" v-model="newTask.includeSaturday" class="w-4 h-4 rounded border-hairline2 accent-primary">
+                                <span class="ml-2 text-xs font-bold text-ink2">週六施工</span>
                             </label>
                             <label class="flex items-center cursor-pointer">
-                                <input type="checkbox" v-model="newTask.includeSunday" class="w-4 h-4 rounded border-stone-300 text-stone-900">
-                                <span class="ml-2 text-xs font-bold text-stone-600">週日施工</span>
+                                <input type="checkbox" v-model="newTask.includeSunday" class="w-4 h-4 rounded border-hairline2 accent-primary">
+                                <span class="ml-2 text-xs font-bold text-ink2">週日施工</span>
                             </label>
                         </div>
                     </div>
 
-                    <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
-                        <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">施工地點</label>
+                    <div class="bg-surface2 p-4 rounded-xl border border-hairline">
+                        <label class="block text-xs font-bold text-ink3 mb-2 tracking-wider">施工地點</label>
                         <div class="flex gap-2 mb-3" id="form-site">
                             <label v-for="site in SITES" :key="site" class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 cursor-pointer font-bold text-sm transition-colors"
-                                   :class="newTask.site === site ? 'border-stone-900 bg-stone-900 text-white shadow-sm' : 'border-stone-200 bg-white text-stone-600'">
+                                   :class="newTask.site === site ? 'border-primary bg-primary text-white' : 'border-hairline bg-surface1 text-ink3'">
                                 <input type="checkbox" :checked="newTask.site === site" @change="newTask.site = site" class="w-4 h-4 accent-white"> {{ site }}
                             </label>
                         </div>
-                        <div v-for="(loc, index) in newTask.locations" :key="index" class="mb-3 p-3 bg-white rounded-xl shadow-sm border border-stone-200">
-                            <div class="flex justify-between items-center mb-3 pb-2 border-b border-stone-100">
+                        <div v-for="(loc, index) in newTask.locations" :key="index" class="mb-3 p-3 bg-surface1 rounded-lg border border-hairline">
+                            <div class="flex justify-between items-center mb-3 pb-2 border-b border-hairline">
                                 <div class="flex space-x-6">
-                                    <label class="flex items-center text-sm font-bold text-stone-700 cursor-pointer">
-                                        <input type="radio" v-model="loc.phase" value="工區" class="mr-2 w-4 h-4 accent-stone-900"> 工區
+                                    <label class="flex items-center text-sm font-bold text-ink2 cursor-pointer">
+                                        <input type="radio" v-model="loc.phase" value="工區" class="mr-2 w-4 h-4 accent-primary"> 工區
                                     </label>
-                                    <label class="flex items-center text-sm font-bold text-stone-700 cursor-pointer">
-                                        <input type="radio" v-model="loc.phase" value="廠區" class="mr-2 w-4 h-4 accent-stone-900"> 廠區
+                                    <label class="flex items-center text-sm font-bold text-ink2 cursor-pointer">
+                                        <input type="radio" v-model="loc.phase" value="廠區" class="mr-2 w-4 h-4 accent-primary"> 廠區
                                     </label>
                                 </div>
                                 <div class="flex gap-1">
-                                    <button type="button" v-if="newTask.locations.length > 1" @click="newTask.locations.splice(index, 1)" class="w-7 h-7 flex items-center justify-center bg-red-50 text-red-500 rounded font-bold hover:bg-red-100 transition-colors">－</button>
-                                    <button type="button" v-if="index === newTask.locations.length - 1" @click="newTask.locations.push({ phase: '廠區', building: 'FAB', floor: '' })" class="w-7 h-7 flex items-center justify-center bg-stone-100 text-stone-700 rounded font-bold hover:bg-stone-200 transition-colors">＋</button>
+                                    <button type="button" v-if="newTask.locations.length > 1" @click="newTask.locations.splice(index, 1)" class="w-7 h-7 flex items-center justify-center bg-red-500/10 text-red-400 rounded font-bold hover:bg-red-500/20 transition-colors">－</button>
+                                    <button type="button" v-if="index === newTask.locations.length - 1" @click="newTask.locations.push({ phase: '廠區', building: 'FAB', floor: '' })" class="w-7 h-7 flex items-center justify-center bg-surface2 text-ink2 rounded font-bold hover:bg-surface3 transition-colors">＋</button>
                                 </div>
                             </div>
                             <div class="grid grid-cols-2 gap-3">
-                                <select v-model="loc.building" @change="loc.building === '倉庫' ? loc.floor = '無' : (loc.floor === '無' ? loc.floor = '' : null)" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                                <select v-model="loc.building" @change="loc.building === '倉庫' ? loc.floor = '無' : (loc.floor === '無' ? loc.floor = '' : null)" class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink focus:ring-2 focus:ring-primaryfocus outline-none">
                                     <option v-for="b in config.buildings" :value="b">{{ b }}</option>
                                 </select>
-                                <select v-model="loc.floor" :required="loc.building !== '倉庫'" :disabled="loc.building === '倉庫'" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base disabled:opacity-50 focus:ring-2 focus:ring-stone-400 outline-none">
+                                <select v-model="loc.floor" :required="loc.building !== '倉庫'" :disabled="loc.building === '倉庫'" class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink disabled:opacity-50 focus:ring-2 focus:ring-primaryfocus outline-none">
                                     <option value="" disabled v-if="loc.building !== '倉庫'">請選擇樓層</option>
                                     <option v-if="loc.building === '倉庫'" value="無">無</option>
                                     <option v-for="f in config.floors" :key="f" :value="f">{{ f }}</option>
@@ -360,40 +369,40 @@
                         </div>
                     </div>
 
-                    <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
+                    <div class="bg-surface2 p-4 rounded-xl border border-hairline">
                         <div class="flex justify-between items-center mb-1">
-                            <label class="block text-xs font-bold text-stone-700">負責班組 / 包商</label>
-                            <button type="button" @click="openManager('contractor')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200">＋ 新增／刪除包商</button>
+                            <label class="block text-xs font-bold text-ink2">負責班組 / 包商</label>
+                            <button type="button" @click="openManager('contractor')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-surface1 text-ink2 hover:bg-surface3">＋ 新增／刪除包商</button>
                         </div>
-                        <select v-model="newTask.contractor" required class="w-full bg-white border border-stone-200 rounded-xl p-3 text-base mb-3 shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
+                        <select v-model="newTask.contractor" required class="w-full bg-surface1 border border-hairline rounded-lg p-3 text-base text-ink mb-3 focus:ring-2 focus:ring-primaryfocus outline-none">
                             <option value="" disabled>請選擇負責班組 / 包商</option>
                             <option v-for="c in contractorNames" :key="c" :value="c">{{ c }}</option>
                         </select>
 
                         <div class="flex justify-between items-center mb-1">
-                            <label class="block text-xs font-bold text-stone-700">管理職</label>
-                            <button type="button" @click="openManager('manager')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200">＋ 新增／刪除管理職</button>
+                            <label class="block text-xs font-bold text-ink2">管理職</label>
+                            <button type="button" @click="openManager('manager')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-surface1 text-ink2 hover:bg-surface3">＋ 新增／刪除管理職</button>
                         </div>
                         <div v-for="(mgr, index) in newTask.managers" :key="'mgr-'+index" class="flex items-center gap-2 mb-2">
-                            <select v-model="newTask.managers[index]" required class="flex-grow bg-white border border-stone-200 rounded-xl p-3 text-base shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
+                            <select v-model="newTask.managers[index]" required class="flex-grow bg-surface1 border border-hairline rounded-lg p-3 text-base text-ink focus:ring-2 focus:ring-primaryfocus outline-none">
                                 <option value="" disabled>請選擇管理職</option>
                                 <option v-for="m in managerList" :key="m" :value="m">{{ m }}</option>
                             </select>
-                            <button type="button" v-if="newTask.managers.length > 1" @click="newTask.managers.splice(index, 1)" class="bg-red-100 text-red-600 w-10 h-10 rounded-lg font-bold shrink-0 hover:bg-red-200">－</button>
-                            <button type="button" v-if="index === newTask.managers.length - 1" @click="newTask.managers.push('')" class="bg-stone-200 text-stone-700 w-10 h-10 rounded-lg font-bold shrink-0 hover:bg-stone-300">＋</button>
+                            <button type="button" v-if="newTask.managers.length > 1" @click="newTask.managers.splice(index, 1)" class="bg-red-500/10 text-red-400 w-10 h-10 rounded-lg font-bold shrink-0 hover:bg-red-500/20">－</button>
+                            <button type="button" v-if="index === newTask.managers.length - 1" @click="newTask.managers.push('')" class="bg-surface3 text-ink2 w-10 h-10 rounded-lg font-bold shrink-0 hover:bg-surface4">＋</button>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3 mb-3">
                         <div>
-                            <label class="block text-xs font-bold text-stone-500 mb-1">預估工期 (工作天)</label>
-                            <select v-model="newTask.days" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                            <label class="block text-xs font-bold text-ink3 mb-1">預估工期 (工作天)</label>
+                            <select v-model="newTask.days" required class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink focus:ring-2 focus:ring-primaryfocus outline-none">
                                 <option v-for="n in 7" :key="n" :value="n">{{ n }} 天</option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-bold text-stone-500 mb-1">主要工項</label>
-                            <select v-model="newTask.mainCategory" @change="handleCategoryChange" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                            <label class="block text-xs font-bold text-ink3 mb-1">主要工項</label>
+                            <select v-model="newTask.mainCategory" @change="handleCategoryChange" required class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink focus:ring-2 focus:ring-primaryfocus outline-none">
                                 <option value="" disabled>請選擇...</option>
                                 <option v-for="(subItems, category) in config.categories" :value="category">{{ category }}</option>
                             </select>
@@ -401,70 +410,70 @@
                     </div>
 
                     <div class="mb-4">
-                        <label class="block text-xs font-bold text-stone-500 mb-1">備註 (選填)</label>
-                        <textarea v-model="newTask.remark" rows="2" placeholder="請輸入需要交辦的備註事項..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base resize-none shadow-inner focus:ring-2 focus:ring-stone-400 outline-none"></textarea>
+                        <label class="block text-xs font-bold text-ink3 mb-1">備註 (選填)</label>
+                        <textarea v-model="newTask.remark" rows="2" placeholder="請輸入需要交辦的備註事項..." class="w-full bg-surface2 border border-hairline rounded-lg p-3 text-base text-ink resize-none focus:ring-2 focus:ring-primaryfocus outline-none placeholder-ink4"></textarea>
                     </div>
 
-                    <div v-if="newTask.mainCategory" class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
-                        <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">施作細項</label>
+                    <div v-if="newTask.mainCategory" class="bg-surface2 p-4 rounded-xl border border-hairline">
+                        <label class="block text-xs font-bold text-ink3 mb-2 tracking-wider">施作細項</label>
                         <div class="grid grid-cols-2 gap-2 mb-3">
-                            <label v-for="sub in config.categories[newTask.mainCategory]" class="flex items-center text-xs p-2 bg-white rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
-                                <input type="checkbox" :value="sub" v-model="newTask.subItems" class="mr-2 w-4 h-4 rounded text-stone-900 focus:ring-stone-400"> {{ sub }}
+                            <label v-for="sub in config.categories[newTask.mainCategory]" class="flex items-center text-xs p-2 bg-surface1 rounded-lg border border-hairline cursor-pointer hover:bg-surface3 text-ink2">
+                                <input type="checkbox" :value="sub" v-model="newTask.subItems" class="mr-2 w-4 h-4 rounded accent-primary"> {{ sub }}
                             </label>
-                            <span v-if="config.categories[newTask.mainCategory].length === 0" class="text-xs text-stone-400">無細項</span>
+                            <span v-if="config.categories[newTask.mainCategory].length === 0" class="text-xs text-ink4">無細項</span>
                         </div>
 
-                        <div v-if="availablePermits.length > 0" class="pt-3 border-t border-stone-200">
-                            <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">應辦申請單 (請勾選)</label>
+                        <div v-if="availablePermits.length > 0" class="pt-3 border-t border-hairline">
+                            <label class="block text-xs font-bold text-ink3 mb-2 tracking-wider">應辦申請單 (請勾選)</label>
                             <div class="grid grid-cols-2 gap-2">
-                                <label v-for="permit in availablePermits" class="flex items-center text-xs p-2 bg-white rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
-                                    <input type="checkbox" :value="permit" v-model="newTask.permits" class="mr-2 w-4 h-4 rounded text-stone-900 focus:ring-stone-400"> {{ permit }}
+                                <label v-for="permit in availablePermits" class="flex items-center text-xs p-2 bg-surface1 rounded-lg border border-hairline cursor-pointer hover:bg-surface3 text-ink2">
+                                    <input type="checkbox" :value="permit" v-model="newTask.permits" class="mr-2 w-4 h-4 rounded accent-primary"> {{ permit }}
                                 </label>
                             </div>
                         </div>
                     </div>
 
-                     <button type="submit" class="w-full text-white font-bold py-4 rounded-2xl shadow-lg mt-6 active:scale-95 transition-all flex justify-center items-center"
-                             :class="editingTaskId ? 'bg-stone-700 hover:bg-stone-600' : 'bg-stone-900 hover:bg-stone-700'">
+                     <button type="submit" class="w-full text-white font-bold py-4 rounded-xl shadow-lg mt-6 active:scale-95 transition-all flex justify-center items-center"
+                             :class="editingTaskId ? 'bg-primaryfocus hover:bg-primary' : 'bg-primary hover:bg-primaryhover'">
                         {{ editingTaskId ? '儲存修改 (自動同步雲端)' : '建立排程 (自動同步雲端)' }}
                     </button>
                 </form>
             </div>
         </div>
 
-        <div v-if="managerPanel" class="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[60] p-4" id="list-manager">
-            <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
+        <div v-if="managerPanel" class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center z-[60] p-4" id="list-manager">
+            <div class="bg-surface1 border border-hairline w-full max-w-sm rounded-2xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
                 <div class="flex justify-between items-center mb-4">
-                    <h2 class="text-lg font-bold text-stone-800">{{ managerPanel === 'contractor' ? '管理包商' : '管理管理職' }}</h2>
-                    <button type="button" @click="managerPanel = null" class="text-stone-400 bg-stone-100 rounded-full w-8 h-8 flex items-center justify-center text-xl font-bold hover:bg-stone-200">&times;</button>
+                    <h2 class="text-lg font-bold text-ink">{{ managerPanel === 'contractor' ? '管理包商' : '管理管理職' }}</h2>
+                    <button type="button" @click="managerPanel = null" class="text-ink3 bg-surface2 rounded-md w-8 h-8 flex items-center justify-center text-xl font-bold hover:bg-surface3">&times;</button>
                 </div>
 
-                <div class="bg-stone-50 border border-stone-200 rounded-2xl p-3 mb-3">
-                    <input v-model="managerForm.name" @keyup.enter="addListItem" :placeholder="managerPanel === 'contractor' ? '輸入新包商名稱' : '輸入新管理職名稱'" class="w-full bg-white border border-stone-200 rounded-lg p-2.5 text-base mb-2 focus:ring-2 focus:ring-stone-400 outline-none">
+                <div class="bg-surface2 border border-hairline rounded-xl p-3 mb-3">
+                    <input v-model="managerForm.name" @keyup.enter="addListItem" :placeholder="managerPanel === 'contractor' ? '輸入新包商名稱' : '輸入新管理職名稱'" class="w-full bg-surface1 border border-hairline rounded-lg p-2.5 text-base text-ink mb-2 focus:ring-2 focus:ring-primaryfocus outline-none placeholder-ink4">
                     <div v-if="managerPanel === 'contractor'" class="mb-2">
-                        <div class="text-[11px] font-bold text-stone-500 mb-1.5">行事曆顯示顏色</div>
+                        <div class="text-[11px] font-bold text-ink3 mb-1.5">行事曆顯示顏色</div>
                         <div class="grid grid-cols-7 gap-2">
                             <button v-for="c in COLOR_PALETTE" :key="c" type="button" @click="managerForm.color = c" :title="c"
-                                    class="h-8 rounded-md transition-all" :class="[mutedColor(c), managerForm.color === c ? 'ring-2 ring-offset-2 ring-stone-800 scale-105' : '']"></button>
+                                    class="h-8 rounded-md transition-all" :class="[mutedColor(c), managerForm.color === c ? 'ring-2 ring-offset-2 ring-offset-surface2 ring-primary scale-105' : '']"></button>
                         </div>
                     </div>
-                    <div v-if="managerForm.error" class="text-xs text-red-500 font-bold mb-2">⚠️ {{ managerForm.error }}</div>
-                    <button type="button" @click="addListItem" :disabled="isSavingSettings" class="w-full bg-stone-900 text-white font-bold py-2.5 rounded-lg hover:bg-stone-700 active:scale-95 transition-all disabled:opacity-50">
+                    <div v-if="managerForm.error" class="text-xs text-red-300 font-bold mb-2">⚠️ {{ managerForm.error }}</div>
+                    <button type="button" @click="addListItem" :disabled="isSavingSettings" class="w-full bg-primary text-white font-bold py-2.5 rounded-lg hover:bg-primaryhover active:scale-95 transition-all disabled:opacity-50">
                         {{ isSavingSettings ? '儲存中...' : '＋ 新增' }}
                     </button>
                 </div>
 
                 <div class="overflow-y-auto flex-grow space-y-1.5">
                     <template v-if="managerPanel === 'contractor'">
-                        <div v-for="c in settings.contractors" :key="c.name" class="flex items-center justify-between bg-white border border-stone-200 rounded-xl px-3 py-2">
+                        <div v-for="c in settings.contractors" :key="c.name" class="flex items-center justify-between bg-surface2 border border-hairline rounded-lg px-3 py-2">
                             <span class="text-stone-800 text-sm font-bold px-3 py-1 rounded" :class="mutedColor(c.color)">{{ c.name }}</span>
-                            <button type="button" @click="removeListItem(c.name)" :disabled="isSavingSettings" class="text-xs font-bold text-red-500 bg-white border border-red-200 rounded-md px-2.5 py-1 hover:bg-red-50 disabled:opacity-50">刪除</button>
+                            <button type="button" @click="removeListItem(c.name)" :disabled="isSavingSettings" class="text-xs font-bold text-red-400 bg-surface1 border border-red-500/30 rounded-md px-2.5 py-1 hover:bg-red-500/10 disabled:opacity-50">刪除</button>
                         </div>
                     </template>
                     <template v-else>
-                        <div v-for="m in settings.managers" :key="m" class="flex items-center justify-between bg-white border border-stone-200 rounded-xl px-3 py-2">
-                            <span class="text-sm font-bold text-stone-700">{{ m }}</span>
-                            <button type="button" @click="removeListItem(m)" :disabled="isSavingSettings" class="text-xs font-bold text-red-500 bg-white border border-red-200 rounded-md px-2.5 py-1 hover:bg-red-50 disabled:opacity-50">刪除</button>
+                        <div v-for="m in settings.managers" :key="m" class="flex items-center justify-between bg-surface2 border border-hairline rounded-lg px-3 py-2">
+                            <span class="text-sm font-bold text-ink2">{{ m }}</span>
+                            <button type="button" @click="removeListItem(m)" :disabled="isSavingSettings" class="text-xs font-bold text-red-400 bg-surface1 border border-red-500/30 rounded-md px-2.5 py-1 hover:bg-red-500/10 disabled:opacity-50">刪除</button>
                         </div>
                     </template>
                 </div>
@@ -727,7 +736,7 @@
                     try { localStorage.setItem(SITE_FILTER_KEY, value); } catch (e) { return; }
                 },
                 siteBadgeClass(site) {
-                    return site === 'AP7' ? 'bg-stone-900 text-white' : 'bg-white text-stone-900 ring-1 ring-inset ring-stone-900';
+                    return site === 'AP7' ? 'bg-primary text-white' : 'bg-surface3 text-ink2 ring-1 ring-inset ring-hairline2';
                 },
                 async loadSettings() {
                     try {
@@ -972,7 +981,7 @@
                                     else if (dateStr === task.endDate) classes += 'rounded-r-[4px] right-[2px] left-0';
                                     else classes += 'rounded-none left-0 right-0';
                                 } else {
-                                    classes += 'text-stone-800 left-[2px] right-0';
+                                    classes += 'text-ink2 left-[2px] right-0';
                                 }
                                 const isTextVisible = !isMulti || dateStr === task.startDate || d.getDay() === 0 || i === 1;
                                 // 跨天色條的文字可以延伸到同一週後面幾天，不會只擠在第一格
