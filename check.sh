@@ -19,6 +19,8 @@ open(sys.argv[1], 'w', encoding='utf-8').write(s[a:s.index('</script>', a)])
 PY
 node --check "$tmp/app.mjs" 2>/dev/null || bad "index.html 的程式有語法錯誤（node --check）"
 rm -rf "$tmp"
+node --no-warnings sky.test.mjs >/dev/null || bad "sky.js 的測試沒過（node sky.test.mjs）"
+[ "$(git show origin/main:index.html | sed -n '/exportExcel() {/,/isTaskCompleted(task)/p')" = "$(sed -n '/exportExcel() {/,/isTaskCompleted(task)/p' index.html)" ] || bad "匯出 Excel 的程式和正式版 main 不一樣"
 
 [ $fail -eq 0 ] && echo "✓ check 全部通過"
 exit $fail

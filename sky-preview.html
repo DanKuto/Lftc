@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>天空預覽</title>
+<link rel="stylesheet" href="sky.css">
+<style>
+body { margin: 0; background: #f8f4ec; color: #2b2723; font-family: "Noto Sans TC", "PingFang TC", sans-serif; }
+main { max-width: 448px; margin: auto; } #art { position: relative; height: 236px; overflow: hidden; }
+section { padding: 20px; display: grid; gap: 20px; } label { display: grid; gap: 8px; font-size: 15px; } input { width: 100%; height: 28px; accent-color: #b5452d; }
+div.kinds { display: flex; flex-wrap: wrap; gap: 8px; } button { min-height: 40px; padding: 0 16px; border-radius: 99px; border: 1px solid #cfc6b7; background: none; font: inherit; color: inherit; } button.on { background: #2b2723; color: #f8f4ec; }
+</style>
+</head>
+<body><main><div id="art" class="sky-art"></div><section>
+<label><span id="t"></span><input id="hour" type="range" min="0" max="1435" step="5"></label>
+<label><span id="mt"></span><input id="month" type="range" min="1" max="12"></label>
+<div class="kinds"></div><p style="margin:0;font-size:13px;color:#756c60">這頁只用來看天空在不同時間和天氣的樣子，不連資料庫。</p></section></main>
+<script type="module">
+import { renderSky } from './sky.js';
+const $ = s => document.querySelector(s), now = new Date(), names = { clear: '晴', partly: '多雲', overcast: '陰', fog: '霧', drizzle: '小雨', rain: '下雨', heavy: '大雨', storm: '雷雨', snow: '雪' };
+let kind = 'rain';
+$('#hour').value = now.getHours() * 60 + now.getMinutes(); $('#month').value = now.getMonth() + 1;
+$('.kinds').innerHTML = Object.entries(names).map(([k, n]) => `<button data-k="${k}">${n}</button>`).join('');
+const draw = () => {
+    const m = +$('#hour').value, month = $('#month').value - 1;
+    $('#art').innerHTML = renderSky({ date: new Date(2026, month, 21, 0, m), month, kind }).svg;
+    $('#t').textContent = `時間 ${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; $('#mt').textContent = `${month + 1} 月`;
+    document.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.k === kind));
+};
+document.addEventListener('input', draw); $('.kinds').onclick = e => { if (e.target.dataset.k) { kind = e.target.dataset.k; draw(); } };
+draw();
+</script></body></html>
