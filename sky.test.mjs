@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { skyState, sunAt, moonAt, contrast, KINDS, describeCode, TAIWAN } from './sky.js';
+import { skyState, sunAt, moonAt, contrast, KINDS, TAIWAN } from './sky.js';
 import { HOLIDAYS, holidayName } from './holidays.js';
 
 const tw = s => new Date(s + '+08:00');
@@ -23,7 +23,6 @@ for (const [at, day, rise, set, lit] of USNO) {
 const evening = moonAt(tw('2027-01-12T19:00:00')).light, dawn = moonAt(tw('2026-12-31T05:00:00')).light;
 assert.ok(evening[0] > 0 && evening[1] < 0, '傍晚的眉月應該亮右下方'); assert.ok(dawn[0] < 0, '清晨的殘月應該亮左邊');
 assert.ok(Math.abs(sunAt(tw('2026-06-21T12:00:00')).elevation - 89) < 2);
-assert.equal(describeCode(63).kind, 'rain');
 
 let low = { v: 99 };
 for (const month of [0, 2, 5, 8, 11]) for (const kind in KINDS) for (let m = 0; m < 1440; m += 10) {

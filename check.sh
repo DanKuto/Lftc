@@ -20,6 +20,9 @@ PY
 node --check "$tmp/app.mjs" 2>/dev/null || bad "index.html 的程式有語法錯誤（node --check）"
 rm -rf "$tmp"
 node --no-warnings sky.test.mjs >/dev/null || bad "sky.js 的測試沒過（node sky.test.mjs）"
+node cwa.test.mjs >/dev/null || bad "cwa.mjs 的測試沒過（node cwa.test.mjs）"
+node --check api/weather.mjs || bad "api/weather.mjs 有語法錯誤"
+grep -rqE "CWA-[0-9A-F]{8}-" --include=*.js --include=*.mjs --include=*.html --include=*.md . && bad "氣象署授權碼不能寫在檔案裡，只能放 Vercel 環境變數 CWA_API_KEY"
 [ "$(git show origin/main:index.html | sed -n '/exportExcel() {/,/isTaskCompleted(task)/p')" = "$(sed -n '/exportExcel() {/,/isTaskCompleted(task)/p' index.html)" ] || bad "匯出 Excel 的程式和正式版 main 不一樣"
 
 [ $fail -eq 0 ] && echo "✓ check 全部通過"

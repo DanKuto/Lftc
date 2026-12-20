@@ -18,15 +18,6 @@ export const KINDS = {
     fog: { grey: .5, cover: .4, sun: .35, fog: 1 }, drizzle: { grey: .6, cover: .9, sun: 0, rain: .3 }, rain: { grey: .75, cover: .95, sun: 0, rain: .6 },
     heavy: { grey: .9, cover: 1, sun: 0, rain: 1 }, storm: { grey: 1, cover: 1, sun: 0, rain: .85, storm: 1 }, snow: { grey: .45, cover: .85, sun: 0, snow: 1 }
 };
-const CODES = {
-    0: ['晴', 'clear'], 1: ['晴時多雲', 'partly'], 2: ['多雲', 'partly'], 3: ['陰', 'overcast'], 45: ['有霧', 'fog'], 48: ['有霧', 'fog'],
-    51: ['毛毛雨', 'drizzle'], 53: ['毛毛雨', 'drizzle'], 55: ['細雨', 'drizzle'], 56: ['凍雨', 'drizzle'], 57: ['凍雨', 'drizzle'],
-    61: ['小雨', 'drizzle'], 63: ['下雨', 'rain'], 65: ['大雨', 'heavy'], 66: ['凍雨', 'rain'], 67: ['凍雨', 'heavy'],
-    71: ['小雪', 'snow'], 73: ['下雪', 'snow'], 75: ['大雪', 'snow'], 77: ['飄雪', 'snow'], 80: ['陣雨', 'rain'], 81: ['陣雨', 'rain'], 82: ['強陣雨', 'heavy'],
-    85: ['陣雪', 'snow'], 86: ['陣雪', 'snow'], 95: ['雷雨', 'storm'], 96: ['雷雨冰雹', 'storm'], 99: ['雷雨冰雹', 'storm']
-};
-export const describeCode = code => { const [label, kind] = CODES[code] || ['天氣不明', 'partly']; return { label, kind }; };
-
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 const mix = (a, b, t) => { const x = rgb(a), y = rgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
@@ -102,17 +93,9 @@ export function skyState({ date, paper = [248, 244, 236], place = TAIWAN, kind: 
 }
 
 export async function fetchWeather({ lat, lon }) {
-    const params = new URLSearchParams({
-        latitude: lat, longitude: lon, timezone: 'auto', forecast_days: 1,
-        current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m', daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max'
-    });
-    const res = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+    const res = await fetch(`/api/weather?${new URLSearchParams({ lat, lon })}`);
     if (!res.ok) throw new Error(`weather ${res.status}`);
-    const { current, daily } = await res.json();
-    return {
-        ...describeCode(current.weather_code), temp: Math.round(current.temperature_2m), feels: Math.round(current.apparent_temperature), wind: current.wind_speed_10m,
-        max: Math.round(daily.temperature_2m_max[0]), min: Math.round(daily.temperature_2m_min[0]), rainChance: daily.precipitation_probability_max[0], fetchedAt: Date.now()
-    };
+    return { ...await res.json(), fetchedAt: Date.now() };
 }
 
 export function locate() {
