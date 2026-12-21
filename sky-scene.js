@@ -33,7 +33,9 @@ uniform vec2 moonNorth;
 uniform float time, sunUp, moonUp, night, elevation, clear, cover, gloom, rain, snow, fog, storm, wind;
 vec2 key;
 uniform vec3 top, bottom, sunColor, back, middle, front;
-uniform sampler2D site, lights, grass;
+uniform sampler2D site, lights, grass, beast;
+uniform vec4 beastRect, beam; // beastRect：怪獸那張圖在畫面上的位置（x, y, 寬, 高）；beam：嘴巴位置、面向、光束強度
+uniform float beastOn;
 
 ${TERRAIN}
 float cloudField(vec2 p) {
@@ -138,7 +140,20 @@ void main() {
     vec3 haze = mix(bottom, mix(vec3(.8, .83, .84), vec3(.13, .15, .21), night), gloom * .55) + sunColor * exp(-d * 2.2) * .16 * clear * day;
     vec3 col = sky;
     vec3 bases[3] = vec3[3](back, middle, mix(middle, front, .62));
-    for (int i = 0; i < 3; i++) { float fi = float(i), h = ridgeLine(p.x, fi); float m = smoothstep(h + .003, h - .003, p.y); if (m > 0.) col = mix(col, land(bases[i], p, h, fi, haze, light), m); }
+    vec3 magma = vec3(1., .42, .1);
+    for (int i = 0; i < 3; i++) {
+        // 怪獸走在最前面那層山的後面：先畫遠山和中間的山，再畫怪獸，最後畫前山把牠的腳遮住
+        if (i == 2 && beastOn > .5) {
+            vec2 bt = (p - beastRect.xy) / beastRect.zw;
+            if (bt.x > 0. && bt.x < 1. && bt.y > 0. && bt.y < 1.) {
+                vec4 b = texture(beast, bt); vec2 c = b.rg / max(b.a, .001);
+                vec3 stone = mix(vec3(.12, .11, .11), vec3(.66, .62, .57), c.r) * mix(vec3(1.), light, .7) * mix(1., .32, night);
+                col = mix(col, mix(stone, haze, .14 + .5 * fog + .25 * gloom), b.a);
+                col += magma * (b.g * 1.5 + textureLod(beast, bt, 3.).g * .9);
+            }
+        }
+        float fi = float(i), h = ridgeLine(p.x, fi); float m = smoothstep(h + .003, h - .003, p.y); if (m > 0.) col = mix(col, land(bases[i], p, h, fi, haze, light), m);
+    }
 
     float ground = .19 + .018 * fbm(vec2(p.x * 3. + seed, 2.)) + .02 * pow(noise(vec2(p.x * 160. + p.y * 60., 5.)), 3.);
     vec3 soil = front * (.72 + .4 * fbm(p * vec2(60., 130.))) * mix(1., .5, night) ;
@@ -159,6 +174,15 @@ void main() {
         vec4 g = texture(grass, vec2((p.x - sway + .4) / 2., p.y / .34)); g.rgb /= max(g.a, .001);
         vec3 blade = mix(mix(front * .55, vec3(.97, .95, .91), pow(g.rgb, vec3(1.7))) * mix(vec3(1.), light, .6) * mix(1., .78, gloom), haze, .04 + .08 * gloom + .5 * fog);
         col = mix(col, blade * mix(1., .34, night), g.a);
+    }
+
+    if (beam.w > 0.) {
+        // 光束：從嘴巴往前、稍微往上射，中心白金色、外圈橘紅，會抖動
+        vec2 dv = normalize(vec2(beam.z, .16)), d = p - beam.xy; float along = dot(d, dv), side = abs(d.x * dv.y - d.y * dv.x);
+        float w = .006 + .0025 * sin(time * 41. + along * 60.) + max(along, 0.) * .012;
+        col *= 1. + vec3(.3, .14, .04) * beam.w * .6;
+        if (along > 0.) col += (vec3(1., .94, .78) * exp(-side * side / (w * w)) * 1.3 + magma * exp(-side / (w * 3.2)) * .6) * smoothstep(0., .02, along) * beam.w;
+        col += vec3(1., .6, .25) * exp(-length(d) * 26.) * beam.w;
     }
 
     float drift = fbm(vec2(p.x * 2.2 - time * .02, p.y * 7. + time * .01));
@@ -312,7 +336,7 @@ export function createScene(canvas, stage) {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    ['site', 'lights', 'grass'].forEach((name, unit) => {
+    ['site', 'lights', 'grass', 'beast'].forEach((name, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.uniform1i(gl.getUniformLocation(program, name), unit);
         for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -321,6 +345,7 @@ export function createScene(canvas, stage) {
         gl.activeTexture(gl.TEXTURE0 + unit); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture); gl.generateMipmap(gl.TEXTURE_2D);
     });
     build(stage);
+    gl.activeTexture(gl.TEXTURE3); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 
     const locations = {}, set = (name, value) => {
         const at = locations[name] ??= gl.getUniformLocation(program, name);
@@ -329,6 +354,12 @@ export function createScene(canvas, stage) {
     return {
         build,
         update(values) { for (const name in values) set(name, values[name]); },
+        // 怪獸：有就把這一格的圖傳上去，沒有就關掉
+        beast(frame) {
+            if (!frame) { set('beastOn', 0); set('beam', [0, 0, 1, 0]); return; }
+            gl.activeTexture(gl.TEXTURE3); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame.canvas); gl.generateMipmap(gl.TEXTURE_2D);
+            set('beastOn', 1); set('beastRect', frame.rect); set('beam', frame.beam);
+        },
         draw(seconds) {
             const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
             if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
@@ -339,101 +370,230 @@ export function createScene(canvas, stage) {
 
 const FRAME = 1000 / 30;
 
-// ── 偶爾路過的動物：畫在 WebGL 圖上面一層透明畫布，沒有動物時什麼都不畫 ──
-// 座標跟天空圖一樣：高度 1 = 畫面高度，y 往上增加；動物的腳在 y，身體往上長
+// ── 偶爾經過的巨大怪獸（原創造型：岩石甲殼、頭上一對彎角、身上有熔岩裂紋）──
+// 牠畫在一張小畫布上，R 是明暗、G 是發光的地方，交給 shader 放到前山後面；只有牠出現時才更新這張圖
+const BEAST = { k: 400, w: .9, h: .74, height: .58, feet: .215, speed: .045, stride: .17 };
+const ease = x => x * x * (3 - 2 * x), clamp01 = x => Math.min(1, Math.max(0, x)), lerp = (a, b, t) => a + (b - a) * t;
+
+// 一次出場的行程：走、（偶爾吼叫）、走到中間、蓄力、噴光束、收、走出去
+function plan(aspect, dir, roar) {
+    const span = aspect + .9, middle = span / 2, steps = [];
+    const walk = to => { const from = steps.length ? steps.at(-1).to : 0; steps.push({ kind: 'walk', from, to, dur: (to - from) / BEAST.speed }); };
+    const stay = (kind, dur) => steps.push({ kind, dur, from: steps.at(-1).to, to: steps.at(-1).to });
+    if (roar === 'early') { walk(middle * .45); stay('roar', 2.8); }
+    walk(middle); stay('charge', 3.2); stay('beam', 3.6); stay('recover', 1.3);
+    if (roar === 'late') { walk(middle + (span - middle) * .5); stay('roar', 2.8); }
+    walk(span);
+    return { steps, span, dir, left: 1.576 - aspect - .45, total: steps.reduce((s, x) => s + x.dur, 0) };
+}
+
+// t 秒時的姿勢
+function pose(trip, t) {
+    let at = 0;
+    for (const step of trip.steps) {
+        if (t < at + step.dur || step === trip.steps.at(-1)) {
+            const u = clamp01((t - at) / step.dur), d = lerp(step.from, step.to, u), p = { kind: step.kind, u, d, walk: d / BEAST.stride * Math.PI, lean: 0, head: 0, mouth: 0, glow: .25, arms: 0, beam: 0, shake: 0 };
+            if (step.kind === 'roar') { const r = Math.sin(Math.PI * Math.min(1, u * 1.15)); Object.assign(p, { head: -.55 * r, mouth: r, arms: r, lean: -.06 * r, glow: .25 + .35 * r, shake: r * .004 * Math.sin(t * 70) }); }
+            if (step.kind === 'charge') { const c = ease(u); Object.assign(p, { lean: -.14 * c, head: .2 * c, arms: -.6 * c, glow: .25 + .75 * c * (.85 + .15 * Math.sin(t * 30)), shake: c * .0015 * Math.sin(t * 55) }); }
+            if (step.kind === 'beam') { const b = clamp01(u * 8) * clamp01((1 - u) * 6); Object.assign(p, { lean: .05, head: -.14, mouth: .8, arms: -.6, glow: 1, beam: b, shake: b * .002 * Math.sin(t * 90) }); }
+            if (step.kind === 'recover') Object.assign(p, { lean: .05 * (1 - u), head: -.14 * (1 - u), mouth: .8 * (1 - u), arms: -.6 * (1 - u), glow: lerp(1, .25, u) });
+            return p;
+        }
+        at += step.dur;
+    }
+}
+
+// 畫一格：面向右，腳在 (0, 0)，往上是負的；u 是身高（像素）
+function drawBeast(c, u, p) {
+    const tone = (v, g = 0) => `rgb(${v * 255 | 0},${g * 255 | 0},0)`, glow = g => tone(.3, Math.min(1, g * p.glow));
+    const line = (pts, w, color) => { c.strokeStyle = color; c.lineWidth = w * u; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x * u, y * u)); c.stroke(); };
+    const shape = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x * u, y * u)); c.closePath(); c.fill(); };
+    const blob = (x, y, rx, ry, color, a = 0) => { c.fillStyle = color; c.beginPath(); c.ellipse(x * u, y * u, rx * u, ry * u, a, 0, Math.PI * 2); c.fill(); };
+    const walking = p.kind === 'walk';
+    c.lineCap = c.lineJoin = 'round';
+    // 粗短的後腿，腳掌像石塊
+    const leg = (x, phase, v) => {
+        const swing = walking ? Math.sin(phase) : 0, lift = walking ? Math.max(0, Math.cos(phase)) * .045 : 0, foot = [x + swing * .12, -lift];
+        line([[x, -.38], [x + .08 + swing * .05, -.2 - lift * .5], foot], .17, tone(v));
+        shape([[foot[0] - .08, foot[1]], [foot[0] - .06, foot[1] - .06], [foot[0] + .1, foot[1] - .05], [foot[0] + .14, foot[1]]], tone(v * .9));
+    };
+    // 很長的手臂，走路時指節幾乎碰地（像大猩猩），吼叫時舉起、蓄力時往後收
+    const arm = (side, v) => {
+        const swing = walking ? Math.sin(p.walk + (side ? 0 : Math.PI)) * .08 : 0, up = Math.max(0, p.arms), back = Math.max(0, -p.arms);
+        const elbow = [.28 + swing * .4 - back * .12, -.6 - up * .14], hand = [lerp(.32 + swing, .4, up) - back * .26, lerp(-.3, -.86, up) - back * .14];
+        line([[.12, -.82], elbow], .14, tone(v)); line([elbow, hand], .17, tone(v));
+        shape([[hand[0] - .07, hand[1] - .02], [hand[0] + .02, hand[1] - .07], [hand[0] + .09, hand[1] + .01], [hand[0] + .03, hand[1] + .08], [hand[0] - .05, hand[1] + .06]], tone(v * 1.1));
+        for (const k of [-1, 0, 1]) line([[hand[0] + .05, hand[1] + .04 + k * .025], [hand[0] + .1, hand[1] + .1 + k * .02]], .024, tone(v * .7));
+        if (side) line([[.15, -.78], [elbow[0] - .02, elbow[1]], [(elbow[0] + hand[0]) / 2 + .01, (elbow[1] + hand[1]) / 2]], .018, glow(.9));
+    };
+    c.save(); c.translate(p.shake * u * 8, 0);
+    leg(-.1, p.walk + Math.PI, .24); arm(false, .22);
+    c.save(); c.translate(0, -.38 * u - (walking ? Math.abs(Math.sin(p.walk)) * .015 * u : 0)); c.rotate(p.lean); c.translate(0, .38 * u);
+    // 身體：前面肩膀厚、腰比較細的岩石軀幹，表面是一塊塊的岩片
+    c.fillStyle = tone(.42); c.beginPath(); c.moveTo(-.16 * u, -.34 * u);
+    c.bezierCurveTo(-.27 * u, -.48 * u, -.29 * u, -.72 * u, -.2 * u, -.86 * u); c.bezierCurveTo(-.12 * u, -.97 * u, .1 * u, -1.01 * u, .22 * u, -.92 * u);
+    c.bezierCurveTo(.31 * u, -.84 * u, .29 * u, -.68 * u, .21 * u, -.6 * u); c.bezierCurveTo(.15 * u, -.52 * u, .14 * u, -.42 * u, .1 * u, -.34 * u); c.closePath(); c.fill();
+    shape([[-.19, -.84], [-.05, -.96], [.12, -.97], [.06, -.86], [-.08, -.8]], tone(.58));
+    shape([[.12, -.97], [.24, -.9], [.25, -.78], [.14, -.8], [.06, -.86]], tone(.52));
+    shape([[-.26, -.66], [-.2, -.82], [-.1, -.78], [-.14, -.64]], tone(.5));
+    shape([[-.2, -.4], [-.24, -.55], [-.12, -.52], [-.08, -.4]], tone(.34)); shape([[.04, -.36], [.12, -.48], [.18, -.58], [.06, -.5]], tone(.32));
+    line([[-.08, -.8], [-.14, -.64], [-.12, -.52], [-.08, -.4]], .012, tone(.26)); line([[.06, -.86], [.14, -.8], [.18, -.62]], .012, tone(.26));
+    line([[-.04, -.42], [.02, -.53], [-.03, -.63], [.06, -.74], [.02, -.86]], .024, glow(1));
+    line([[-.22, -.62], [-.15, -.68], [-.18, -.76]], .018, glow(.8)); line([[.08, -.44], [.13, -.55]], .016, glow(.7));
+    // 頭：方方的，壓低在肩膀前面，一對往前彎的粗角
+    c.save(); c.translate(.24 * u, -.84 * u); c.rotate(p.head);
+    for (const [dx, v] of [[.03, .56], [0, .74]]) {
+        c.fillStyle = tone(v); c.beginPath(); c.moveTo((.02 + dx) * u, -.06 * u);
+        c.bezierCurveTo((.0 + dx) * u, -.2 * u, (.12 + dx) * u, -.27 * u, (.24 + dx) * u, -.22 * u);
+        c.bezierCurveTo((.14 + dx) * u, -.21 * u, (.1 + dx) * u, -.13 * u, (.12 + dx) * u, -.06 * u); c.fill();
+    }
+    c.fillStyle = tone(.85, Math.min(1, p.glow * 1.2)); c.beginPath(); c.moveTo(.04 * u, .01 * u); c.lineTo(.29 * u, .01 * u); c.lineTo(.04 * u, (.03 + p.mouth * .13) * u); c.fill();
+    c.save(); c.translate(.02 * u, .03 * u); c.rotate(p.mouth * .45);
+    shape([[-.03, -.015], [.26, -.01], [.25, .04], [.1, .07], [-.03, .07]], tone(.38));
+    for (let i = 0; i < 4; i++) line([[(.09 + i * .045), -.01], [(.1 + i * .045), -.035]], .014, tone(.88));
+    c.restore();
+    shape([[-.04, -.07], [.08, -.1], [.24, -.08], [.31, -.03], [.3, .02], [.02, .03]], tone(.5));
+    shape([[.06, -.1], [.2, -.085], [.17, -.055], [.06, -.06]], tone(.64));
+    for (let i = 0; i < 4; i++) line([[(.1 + i * .045), .015], [(.11 + i * .045), .04]], .014, tone(.88));
+    line([[.15, -.045], [.2, -.05]], .022, glow(1.4));
+    c.restore();
+    arm(true, .5);
+    c.restore();
+    leg(.06, p.walk, .48);
+    c.restore();
+}
+
+export function createBeast() {
+    const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
+    canvas.width = Math.round(BEAST.w * BEAST.k); canvas.height = Math.round(BEAST.h * BEAST.k);
+    // trip 是一次出場；frameAt 給測試用，可以直接看某一秒
+    const frameAt = (trip, t) => {
+        const p = pose(trip, t), mid = trip.dir > 0 ? trip.left + p.d : trip.left + trip.span - p.d;
+        const u = BEAST.height * BEAST.k, ox = canvas.width / 2, oy = canvas.height - .02 * BEAST.k;
+        c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
+        c.setTransform(trip.dir, 0, 0, 1, ox, oy); drawBeast(c, u, p);
+        // 嘴巴在畫面上的位置（跟著身體傾斜和抬頭算）
+        const lean = p.lean, hx = .24, hy = -.84 + .38, mouthLocal = [.3 * Math.cos(p.head) - .02 * Math.sin(p.head), .3 * Math.sin(p.head) + .02 * Math.cos(p.head)];
+        const neck = [hx * Math.cos(lean) - hy * Math.sin(lean), hx * Math.sin(lean) + hy * Math.cos(lean) - .38];
+        const mouth = [neck[0] + mouthLocal[0] * Math.cos(lean) - mouthLocal[1] * Math.sin(lean), neck[1] + mouthLocal[0] * Math.sin(lean) + mouthLocal[1] * Math.cos(lean)];
+        const mx = mid + trip.dir * mouth[0] * BEAST.height, my = BEAST.feet - mouth[1] * BEAST.height;
+        return { canvas, pose: p, rect: [mid - BEAST.w / 2, BEAST.feet - .02, BEAST.w, BEAST.h], beam: [mx, my, trip.dir, p.beam] };
+    };
+    return { frameAt, plan: (aspect, dir = Math.random() < .5 ? 1 : -1, roar = Math.random() < .35 ? null : Math.random() < .5 ? 'early' : 'late') => plan(aspect, dir, roar) };
+}
+
+function mountBeast(canvas) {
+    const beast = createBeast();
+    let trip = null, born = 0, nextAt = performance.now() + 20000 + Math.random() * 20000;
+    return {
+        // 測試用（天空預覽頁的按鈕）：馬上叫牠出來
+        spawn(now = performance.now()) { trip = beast.plan(canvas.clientWidth / canvas.clientHeight); born = now; },
+        frame(now) {
+            if (!trip && now >= nextAt) this.spawn(now);
+            if (!trip) return null;
+            const t = (now - born) / 1000;
+            if (t > trip.total) { trip = null; nextAt = now + 180000 + Math.random() * 180000; return null; }
+            return beast.frameAt(trip, t);
+        }
+    };
+}
+
+// ── 偶爾飛過的鳥群和白鷺鷥：畫在 WebGL 圖上面一層透明畫布，沒有鳥時什麼都不畫 ──
+// 座標跟天空圖一樣：高度 1 = 畫面高度，y 往上增加
 const TAU = Math.PI * 2;
-const ANIMALS = {
-    dog: { walks: true, size: .062, speed: .11, draw(c, u, step, t) {
-        const leg = (x, swing) => { c.moveTo(x * u, -.42 * u); c.lineTo((x + Math.sin(swing) * .15) * u, 0); }, wag = Math.sin(t * 11) * .07;
-        c.lineWidth = .085 * u; c.beginPath(); leg(.24, step); leg(.17, step + Math.PI); leg(-.28, step + Math.PI); leg(-.35, step);
-        c.moveTo(-.4 * u, -.6 * u); c.quadraticCurveTo(-.6 * u, (-.68 + wag) * u, -.62 * u, (-.92 + wag) * u); c.stroke();
-        c.beginPath(); c.ellipse(-.06 * u, -.56 * u, .41 * u, .16 * u, 0, 0, TAU); c.fill();
-        c.beginPath(); c.moveTo(.2 * u, -.66 * u); c.lineTo(.4 * u, -.9 * u); c.lineTo(.56 * u, -.78 * u); c.lineTo(.34 * u, -.48 * u); c.fill();
-        c.beginPath(); c.ellipse(.5 * u, -.87 * u, .13 * u, .11 * u, 0, 0, TAU); c.ellipse(.65 * u, -.82 * u, .1 * u, .055 * u, .25, 0, TAU); c.fill();
-        c.beginPath(); c.moveTo(.41 * u, -.94 * u); c.lineTo(.36 * u, -1.09 * u); c.lineTo(.51 * u, -.97 * u); c.fill();
-    } },
-    cat: { walks: true, size: .046, speed: .065, draw(c, u, step, t) {
-        const leg = (x, swing) => { c.moveTo(x * u, -.32 * u); c.lineTo((x + Math.sin(swing) * .1) * u, 0); }, sway = Math.sin(t * 1.6) * .06;
-        c.lineWidth = .07 * u; c.beginPath(); leg(.24, step); leg(.18, step + Math.PI); leg(-.22, step + Math.PI); leg(-.28, step);
-        c.moveTo(-.32 * u, -.42 * u); c.quadraticCurveTo(-.6 * u, -.5 * u, (-.5 + sway) * u, -.9 * u); c.stroke();
-        c.beginPath(); c.ellipse(0, -.4 * u, .35 * u, .12 * u, 0, 0, TAU); c.fill();
-        c.beginPath(); c.arc(.42 * u, -.56 * u, .12 * u, 0, TAU); c.fill();
-        c.beginPath(); c.moveTo(.32 * u, -.62 * u); c.lineTo(.33 * u, -.77 * u); c.lineTo(.41 * u, -.66 * u); c.moveTo(.43 * u, -.67 * u); c.lineTo(.5 * u, -.78 * u); c.lineTo(.53 * u, -.62 * u); c.fill();
-    } },
-    birds: { flies: true, size: .032, speed: .17, draw(c, u, step, t, a) {
-        a.flock.forEach(([dx, dy, k]) => {
-            const f = Math.sin(t * 9 + k), x = dx * u, y = (dy + Math.sin(t * 1.3 + k) * .25) * u;
-            c.lineWidth = .14 * u; c.beginPath(); c.moveTo(x - u, y - f * .55 * u); c.quadraticCurveTo(x - .45 * u, y - (.3 + f * .15) * u, x, y); c.quadraticCurveTo(x + .45 * u, y - (.3 + f * .15) * u, x + u, y - f * .55 * u); c.stroke();
-            c.beginPath(); c.ellipse(x + .05 * u, y, .2 * u, .08 * u, 0, 0, TAU); c.fill();
+
+// 像真的鳥那樣飛：連拍幾下、再張著翅膀滑翔一段；往下拍時身體被抬起來，往上收時翅尖往內折
+function wingbeat(t, seed, { rate, flapShare, glide }) {
+    const cycle = 2.4 + seed * 1.6, x = ((t + seed * 9.7) % cycle + cycle) % cycle, flapFor = cycle * flapShare;
+    const phase = x * TAU * rate, flapping = x < flapFor, toGlide = ease(clamp01((x - flapFor + .25) / .35)), back = ease(clamp01((cycle - x) / .3));
+    const blend = flapping ? 0 : Math.min(toGlide, back);
+    const beat = Math.sin(phase), up = Math.cos(phase) > 0 ? Math.cos(phase) : 0;
+    return { lift: lerp(beat, glide + Math.sin(t * 1.7 + seed * 5) * .05, blend), fold: up * (1 - blend), bob: lerp(-Math.cos(phase) * .1, -x * .02, blend) };
+}
+
+// 從後下方看的鳥：身體加左右兩段翅膀（上臂、翅尖）；w 是半邊翼展
+function bird(c, w, beat) {
+    const { lift, fold } = beat, wrist = [.48 - fold * .06, -lift * .32 - fold * .06], tip = [1 - fold * .38, -lift * .78 + fold * .3];
+    c.beginPath();
+    for (const side of [-1, 1]) {
+        c.moveTo(side * .06 * w, -.04 * w); c.quadraticCurveTo(side * .3 * w, (wrist[1] - .12) * w, side * wrist[0] * w, wrist[1] * w);
+        c.lineTo(side * tip[0] * w, tip[1] * w); c.lineTo(side * (wrist[0] - .04) * w, (wrist[1] + .07) * w); c.quadraticCurveTo(side * .26 * w, (wrist[1] * .4 + .08) * w, side * .06 * w, .06 * w);
+    }
+    c.fill();
+    c.beginPath(); c.ellipse(0, .01 * w, .1 * w, .07 * w, 0, 0, TAU); c.fill();
+}
+
+const FLYERS = {
+    birds: { size: .03, speed: .16, draw(c, u, t, a) {
+        a.flock.forEach(([dx, dy, seed]) => {
+            // 每隻鳥的位置會慢慢前後上下飄，隊形不會死板
+            const x = (dx + Math.sin(t * .45 + seed * 4) * .6) * u, beat = wingbeat(t, seed, { rate: 4.2, flapShare: .5, glide: .28 });
+            const y = (dy + Math.sin(t * .6 + seed * 3) * .5 + beat.bob) * u;
+            c.save(); c.translate(x, y); c.scale(1, .82); bird(c, u, beat); c.restore();
         });
     } },
-    egret: { flies: true, size: .085, speed: .1, white: true, draw(c, u, step, t) {
-        const f = Math.sin(t * 4.2), wing = (lift, shade) => {
-            c.fillStyle = shade; c.beginPath(); c.moveTo(.16 * u, -.04 * u); c.quadraticCurveTo(.08 * u, (-.12 - lift * .45) * u, -.14 * u, -lift * .9 * u); c.quadraticCurveTo(-.18 * u, -lift * .35 * u, -.28 * u, -.02 * u); c.closePath(); c.fill(); c.stroke();
+    // 白鷺鷥：側面看，翅膀又大又慢，脖子縮成 S、腳往後伸
+    egret: { size: .085, speed: .09, white: true, draw(c, u, t, a) {
+        const beat = wingbeat(t, a.seed, { rate: 1.6, flapShare: .72, glide: .15 }), lift = beat.lift, fold = beat.fold, y0 = beat.bob * .5 * u;
+        const wing = (shade, depth) => {
+            const wrist = [.02, -(lift * .3 + .02) * depth], tip = [-.42 + fold * .14, -(lift * .62 - fold * .18) * depth];
+            c.fillStyle = shade; c.beginPath(); c.moveTo(.16 * u, y0 - .02 * u); c.quadraticCurveTo(.12 * u, y0 + (wrist[1] - .04) * u, wrist[0] * u, y0 + wrist[1] * u);
+            c.quadraticCurveTo(-.2 * u, y0 + (wrist[1] + tip[1]) * .55 * u, tip[0] * u, y0 + tip[1] * u);
+            c.quadraticCurveTo(-.26 * u, y0 + (tip[1] * .35 + .04) * u, -.2 * u, y0 + .01 * u); c.closePath(); c.fill(); c.stroke();
         };
-        c.lineWidth = .025 * u; wing(f * .8 + .1, '#e4e0d8');
-        c.fillStyle = '#f8f6f0'; c.beginPath(); c.ellipse(0, 0, .34 * u, .09 * u, -.05, 0, TAU); c.fill(); c.stroke();
-        c.beginPath(); c.arc(.36 * u, -.06 * u, .07 * u, 0, TAU); c.fill(); c.stroke();
-        c.strokeStyle = '#d9a43a'; c.lineWidth = .035 * u; c.beginPath(); c.moveTo(.42 * u, -.06 * u); c.lineTo(.62 * u, -.04 * u); c.stroke();
-        c.strokeStyle = '#3a3632'; c.beginPath(); c.moveTo(-.3 * u, .02 * u); c.lineTo(-.78 * u, .07 * u); c.stroke();
-        c.strokeStyle = 'rgba(70,68,64,.45)'; c.lineWidth = .025 * u; wing(-f * .8 + .25, '#fbfaf6');
+        c.lineWidth = .02 * u; c.strokeStyle = 'rgba(70,68,64,.45)';
+        wing('#e2ded6', .8);
+        c.fillStyle = '#f8f6f0'; c.beginPath(); c.ellipse(0, y0, .32 * u, .085 * u, -.04, 0, TAU); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(.22 * u, y0 - .02 * u); c.quadraticCurveTo(.34 * u, y0 + .06 * u, .38 * u, y0 - .05 * u); c.lineWidth = .06 * u; c.strokeStyle = '#f8f6f0'; c.stroke();
+        c.fillStyle = '#f8f6f0'; c.beginPath(); c.arc(.39 * u, y0 - .06 * u, .055 * u, 0, TAU); c.fill();
+        c.strokeStyle = '#d9a43a'; c.lineWidth = .03 * u; c.beginPath(); c.moveTo(.43 * u, y0 - .06 * u); c.lineTo(.6 * u, y0 - .04 * u); c.stroke();
+        c.strokeStyle = '#3a3632'; c.lineWidth = .025 * u; c.beginPath(); c.moveTo(-.28 * u, y0 + .02 * u); c.lineTo(-.74 * u, y0 + .06 * u); c.stroke();
+        c.strokeStyle = 'rgba(70,68,64,.45)'; c.lineWidth = .02 * u; wing('#fbfaf6', 1);
     } }
 };
 
-function mountCritters(canvas) {
+function mountFlyers(canvas) {
     const layer = document.createElement('canvas'), c = layer.getContext('2d');
     Object.assign(layer.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
     layer.setAttribute('aria-hidden', 'true'); canvas.after(layer);
-    let animal = null, nextAt = performance.now() + 12000 + Math.random() * 13000, drawn = false;
-    const pick = scene => {
-        const day = scene.night < .5, wet = scene.rain > .2 || scene.storm > 0 || scene.snow > 0;
-        return Object.keys(ANIMALS).filter(name => ANIMALS[name].walks ? !(wet && name === 'cat') : day && !wet);
-    };
+    let flyer = null, nextAt = performance.now() + 12000 + Math.random() * 13000, drawn = false;
     const start = (name, now) => {
-        const kind = ANIMALS[name], dir = Math.random() < .5 ? 1 : -1;
-        animal = { name, kind, dir, born: now, y: kind.walks ? .2 + Math.random() * .018 : .5 + Math.random() * (name === 'birds' ? .28 : .14),
-            flock: Array.from({ length: 3 + Math.floor(Math.random() * 4) }, (_, i) => [-i * (1.6 + Math.random()) * 1.4, (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.1 + Math.random() * .6, Math.random() * TAU]) };
+        const kind = FLYERS[name], count = 3 + Math.floor(Math.random() * 5);
+        flyer = { name, kind, dir: Math.random() < .5 ? 1 : -1, born: now, y: .5 + Math.random() * (name === 'birds' ? .28 : .14), seed: Math.random(),
+            flock: Array.from({ length: count }, (_, i) => [-i * (2.2 + Math.random() * 1.4), (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (1.1 + Math.random() * .8), Math.random()]) };
     };
     return {
-        // 測試用（天空預覽頁的按鈕）：馬上叫一隻出來
-        spawn(name, now = performance.now()) { if (ANIMALS[name]) start(name, now); },
+        spawn(name, now = performance.now()) { if (FLYERS[name]) start(name, now); },
         draw(now, scene) {
-            if (!animal && now >= nextAt) {
-                const names = pick(scene);
-                if (names.length) start(names[Math.floor(Math.random() * names.length)], now);
+            if (!flyer && now >= nextAt) {
+                if (scene.night < .5 && !(scene.rain > .2 || scene.storm > 0 || scene.snow > 0)) start(Math.random() < .65 ? 'birds' : 'egret', now);
                 nextAt = now + 50000 + Math.random() * 70000;
             }
-            if (!animal) { if (drawn) { c.clearRect(0, 0, layer.width, layer.height); drawn = false; } return; }
+            if (!flyer) { if (drawn) { c.clearRect(0, 0, layer.width, layer.height); drawn = false; } return; }
             const ratio = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;
             if (layer.width !== Math.round(W * ratio) || layer.height !== Math.round(H * ratio)) { layer.width = Math.round(W * ratio); layer.height = Math.round(H * ratio); }
             c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, W, H);
-            const { kind, dir } = animal, u = kind.size * H, t = (now - animal.born) / 1000, travelled = kind.speed * H * t, margin = u * (animal.name === 'birds' ? 20 : 2);
-            const x = dir > 0 ? -margin + travelled : W + margin - travelled;
-            if (travelled > W + margin * 2) { animal = null; return; }
-            const light = (scene.paper[0] + scene.paper[1] + scene.paper[2]) / 3 > .5, ink = light || kind.flies ? '#3a3530' : '#cfc7b9';
-            c.save(); c.translate(x, (1 - animal.y) * H); c.scale(dir, 1);
-            c.fillStyle = c.strokeStyle = kind.white ? 'rgba(70,68,64,.45)' : ink; c.lineCap = c.lineJoin = 'round';
-            const step = travelled / (u * .9) * Math.PI;
-            if (kind.walks) c.translate(0, -Math.abs(Math.sin(step)) * .025 * u);
-            kind.draw(c, u, step, t, animal); c.restore();
-            // 底部跟天空圖一樣漸漸霧進頁面底色
-            const fog = c.createLinearGradient(0, (1 - .34) * H, 0, (1 - .12) * H);
-            fog.addColorStop(0, 'rgba(0,0,0,0)'); fog.addColorStop(.6, 'rgba(0,0,0,.45)'); fog.addColorStop(1, 'rgba(0,0,0,1)');
-            c.globalCompositeOperation = 'destination-out'; c.fillStyle = fog; c.fillRect(0, (1 - .34) * H, W, .34 * H); c.globalCompositeOperation = 'source-over';
-            drawn = true;
+            const { kind, dir } = flyer, u = kind.size * H, t = (now - flyer.born) / 1000, travelled = kind.speed * H * t, margin = u * (flyer.name === 'birds' ? 26 : 2);
+            if (travelled > W + margin * 2) { flyer = null; return; }
+            c.save(); c.translate(dir > 0 ? -margin + travelled : W + margin - travelled, (1 - flyer.y) * H); c.scale(dir, 1);
+            c.fillStyle = c.strokeStyle = '#3a3530'; c.lineCap = c.lineJoin = 'round';
+            kind.draw(c, u, t, flyer); c.restore(); drawn = true;
         }
     };
 }
 
 export function mountSky(canvas, values, stage = 'frame') {
-    let scene = createScene(canvas, stage), visible = true, last = 0;
+    let scene = createScene(canvas, stage), visible = true, last = 0, showing = false;
     if (!scene) return null;
-    const still = matchMedia('(prefers-reduced-motion: reduce)'), critters = mountCritters(canvas);
-    // 雲、芒草、動物都是裝飾：畫面捲出去、切到背景或系統設定「減少動態效果」就停
+    const still = matchMedia('(prefers-reduced-motion: reduce)'), beast = mountBeast(canvas), flyers = mountFlyers(canvas);
+    // 雲、芒草、怪獸都是裝飾：畫面捲出去、切到背景或系統設定「減少動態效果」就停
     const loop = now => {
         requestAnimationFrame(loop);
         if (!scene || !visible || document.hidden || still.matches || now - last < FRAME - 2) return;
-        last = now; scene.draw(now / 1000); critters.draw(now, values);
+        last = now;
+        const frame = beast.frame(now);
+        if (frame || showing) { scene.beast(frame); showing = !!frame; }
+        scene.draw(now / 1000); flyers.draw(now, values);
     };
     const redraw = () => { if (scene) { scene.update(values); scene.draw(performance.now() / 1000); } };
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas);
@@ -444,6 +604,7 @@ export function mountSky(canvas, values, stage = 'frame') {
     return {
         update(next) { values = next; redraw(); },
         setStage(next) { stage = next; if (scene) { scene.build(stage); redraw(); } },
-        spawn(name) { critters.spawn(name); }
+        // 測試用（天空預覽頁的按鈕）
+        spawn(name) { name === 'beast' ? beast.spawn() : flyers.spawn(name); }
     };
 }

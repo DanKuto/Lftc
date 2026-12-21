@@ -13,7 +13,7 @@ div.kinds { display: flex; flex-wrap: wrap; gap: 8px; } button { min-height: 40p
 <label><span id="t"></span><input id="hour" type="range" min="0" max="1435" step="5"></label>
 <label><span id="mt"></span><input id="month" type="range" min="1" max="12"></label>
 <label><span id="dt"></span><input id="day" type="range" min="1" max="31"></label>
-<div class="kinds"></div><div class="kinds" id="stages"></div><div class="kinds" id="animals"><button data-a="dog">叫狗出來</button><button data-a="cat">叫貓出來</button><button data-a="birds">叫鳥出來</button><button data-a="egret">叫白鷺鷥出來</button></div><p style="margin:0;font-size:13px;color:#756c60">這頁只用來看天空在不同時間和天氣的樣子，不連資料庫。</p></section></main>
+<div class="kinds"></div><div class="kinds" id="stages"></div><div class="kinds" id="animals"><button data-a="beast">叫巨獸出來</button><button data-a="birds">叫鳥出來</button><button data-a="egret">叫白鷺鷥出來</button></div><p style="margin:0;font-size:13px;color:#756c60">這頁只用來看天空在不同時間和天氣的樣子，不連資料庫。</p></section></main>
 <script type="module">
 import { skyState, sunAt, moonAt } from './sky.js';
 import { mountSky, STAGES } from './sky-scene.js';
