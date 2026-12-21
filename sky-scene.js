@@ -33,7 +33,8 @@ uniform vec2 moonNorth;
 uniform float time, sunUp, moonUp, night, elevation, clear, cover, gloom, rain, snow, fog, storm, wind;
 vec2 key;
 uniform vec3 top, bottom, sunColor, back, middle, front;
-uniform sampler2D site, lights, grass, beast;
+uniform sampler2D site, lights, grass, beast, film;
+uniform vec2 filmOn; // 鯤化鵬影片：濃度、要不要左右翻
 uniform vec4 beastRect; // 鯤鵬那張圖在畫面上的位置（x, y, 寬, 高）
 uniform vec3 ocean; // 海浪：海面高度、整體濃度、變成風的程度
 uniform float beastOn;
@@ -217,6 +218,13 @@ void main() {
         col = mix(col, seaCol * mix(1., .55, night), clamp(show, 0., 1.));
         col = mix(col, inkC, dots * ocean.y * .8);
     }
+    // 鯤化鵬的水墨影片：等比例放大蓋滿畫面（多出來的裁掉），畫面中心對齊
+    if (filmOn.x > 0.) {
+        float aspect = res.x / res.y, h = max(1., aspect / 1.75);
+        vec2 v = vec2((p.x - 1.576 + aspect * .5) / (1.75 * h) + .5, (p.y - .5) / h + .5);
+        if (filmOn.y > .5) v.x = 1. - v.x;
+        col = mix(col, texture(film, v).rgb * mix(1., .55, night), filmOn.x);
+    }
     if (beastOn > .5) {
         vec2 bt = (p - beastRect.xy) / beastRect.zw;
         if (bt.x > 0. && bt.x < 1. && bt.y > 0. && bt.y < 1.) {
@@ -380,6 +388,11 @@ export function createScene(canvas, stage) {
     });
     build(stage);
     gl.activeTexture(gl.TEXTURE3); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    // 影片用第 4 張貼圖，每格整張換掉，不做 mipmap
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.uniform1i(gl.getUniformLocation(program, 'film'), 4);
+    for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 
     const locations = {}, set = (name, value) => {
         const at = locations[name] ??= gl.getUniformLocation(program, name);
@@ -390,9 +403,12 @@ export function createScene(canvas, stage) {
         update(values) { for (const name in values) set(name, values[name]); },
         // 鯤鵬：有就把這一格的圖傳上去，沒有就關掉
         beast(frame) {
-            if (!frame) { set('beastOn', 0); set('ocean', [0, 0, 0]); return; }
+            if (!frame) { set('beastOn', 0); set('ocean', [0, 0, 0]); set('filmOn', [0, 0]); return; }
             gl.activeTexture(gl.TEXTURE3); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, frame.canvas); gl.generateMipmap(gl.TEXTURE_2D);
             set('beastOn', 1); set('beastRect', frame.rect); set('ocean', frame.sea);
+            const film = frame.film;
+            if (film && film.alpha > 0 && film.video.readyState >= 2) { gl.activeTexture(gl.TEXTURE4); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, film.video); }
+            set('filmOn', film && film.video.readyState >= 2 ? [film.alpha, film.mirror] : [0, 0]);
         },
         draw(seconds) {
             const ratio = Math.min(devicePixelRatio || 1, 2), w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
@@ -417,7 +433,7 @@ function brush(c, pts, width, tone, alpha, soft = 0) {
         const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len, w = width(i / n) / 2;
         left.push([pts[i][0] + nx * w, pts[i][1] + ny * w]); right.push([pts[i][0] - nx * w, pts[i][1] - ny * w]);
     }
-    c.save(); c.fillStyle = c.shadowColor = `rgba(${tone},${tone},${tone + 6},${alpha})`; c.shadowBlur = soft;
+    c.save(); c.fillStyle = c.shadowColor = `rgba(${tone},${tone},${tone + 6},${alpha.toFixed(3)})`; c.shadowBlur = soft;
     c.beginPath(); left.forEach(p => c.lineTo(...p)); right.reverse().forEach(p => c.lineTo(...p)); c.closePath(); c.fill(); c.restore();
 }
 const curve = (a, ctrl, b, n = 16) => Array.from({ length: n + 1 }, (_, i) => { const k = i / n, u = 1 - k; return [u * u * a[0] + 2 * u * k * ctrl[0] + k * k * b[0], u * u * a[1] + 2 * u * k * ctrl[1] + k * k * b[1]]; });
@@ -457,7 +473,7 @@ function drawKun(c, L, t, fade, grow) {
         c.fillStyle = g; c.fillRect(-.7 * L, -.3 * L, 1.4 * L, .6 * L);
         // 墨的濃淡變化（像水分不均）
         let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        for (let i = 0; i < 18; i++) { const s = rnd() * .95, p = at(top, s), r = (.03 + rnd() * .06) * L, gg = c.createRadialGradient(p[0], p[1] + r * .5, 0, p[0], p[1] + r * .5, r); gg.addColorStop(0, `rgba(20,24,30,${.15 + rnd() * .2})`); gg.addColorStop(1, 'rgba(20,24,30,0)'); c.fillStyle = gg; c.fillRect(p[0] - r, p[1] - r * .5, r * 2, r * 2); }
+        for (let i = 0; i < 18; i++) { const s = rnd() * .95, p = at(top, s), r = (.03 + rnd() * .06) * L, gg = c.createRadialGradient(p[0], p[1] + r * .5, 0, p[0], p[1] + r * .5, r); gg.addColorStop(0, `rgba(20,24,30,${(.15 + rnd() * .2).toFixed(3)})`); gg.addColorStop(1, 'rgba(20,24,30,0)'); c.fillStyle = gg; c.fillRect(p[0] - r, p[1] - r * .5, r * 2, r * 2); }
         // 喉褶：細細的淡墨線
         for (let k = 1; k <= 6; k++) brush(c, Array.from({ length: 13 }, (_, i) => { const s = .03 + i * .035, p = at(spine, s); return [p[0], p[1] + down(s) * (1 - k * .13)]; }), taper(.0035 * L, .1, .7), 60, .5, 0);
         c.restore();
@@ -474,7 +490,7 @@ function drawKun(c, L, t, fade, grow) {
     if (fade > 0 && fade < 1) {
         let seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, spread = Math.sin(Math.PI * fade);
         for (let i = 0; i < 36; i++) { const s = rnd(), p = at(spine, s), r = (.03 + rnd() * .05) * L, out = (rnd() - .5) * .5 * L * fade, x = p[0] + (rnd() - .5) * .1 * L + out * .4, y = p[1] + out;
-            const g = c.createRadialGradient(x, y, 0, x, y, r * (1 + fade * 2)); g.addColorStop(0, `rgba(30,34,42,${.2 * spread})`); g.addColorStop(1, 'rgba(30,34,42,0)'); c.fillStyle = g; c.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); }
+            const g = c.createRadialGradient(x, y, 0, x, y, r * (1 + fade * 2)); g.addColorStop(0, `rgba(30,34,42,${(.2 * spread).toFixed(3)})`); g.addColorStop(1, 'rgba(30,34,42,0)'); c.fillStyle = g; c.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); }
     }
     fin(true, Math.sin(t * 1.1) * .2);
 }
@@ -551,19 +567,78 @@ export function createBeast() {
         const sea = [lerp(-.08, 1.25, ease(clamp01(t / 2.5))), 1 - ease(clamp01((t - 16) / 8)), ease(clamp01((t - 13) / 6))];
         return { canvas, pose: { kind: t < 10 ? 'kun' : t < 12 ? 'turn' : t < 15.5 ? 'morph' : 'peng' }, rect: [x - BEAST.w / 2, y - BEAST.h / 2, BEAST.w, BEAST.h], sea };
     };
-    return { frameAt, plan: (aspect, dir = Math.random() < .5 ? 1 : -1) => plan(aspect, dir) };
+    // 有影片時的版本：水墨海浪先湧上來蓋滿畫面，接著播影片（鯤在浪裡游、躍出水面長出翅膀），
+    // 影片裡牠剛飛起來時一團墨霧炸開，影片淡掉，完整的大鵬從墨霧裡張開翅膀往遠處飛走，海浪變成風散掉。
+    // m 是墨霧炸開後過了幾秒（還沒炸開是負的）
+    const filmAt = (trip, t, m, video) => {
+        const { aspect, dir, left } = trip, h = Math.max(1, aspect / 1.75);
+        // 影片裡牠在畫面的位置（影片座標，左下 0、右上 1），換成天空圖的座標
+        const fx = dir > 0 ? FILM.at[0] : 1 - FILM.at[0], x0 = left + aspect / 2 + (fx - .5) * 1.75 * h, y0 = .5 + (FILM.at[1] - .5) * h;
+        const fly = clamp01((m - 1.6) / 7), e = fly ** 1.3;
+        const x = lerp(x0, dir > 0 ? left + aspect * 1.3 : left - aspect * .3, fly), y = lerp(y0, 1.4, e), scale = lerp(1.4, .45, fly);
+        c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
+        if (m > 0) {
+            c.setTransform(dir * scale, 0, 0, scale, canvas.width / 2, canvas.height / 2); c.rotate(.15 * Math.min(1, fly * 3) - .1);
+            const born = ease(clamp01((m - .6) / .9)), open = ease(clamp01((m - .7) / 1.1)), glide = ease(clamp01((fly - .35) / .1)) * ease(clamp01((.65 - fly) / .1));
+            const flap = open < 1 ? lerp(-.7, .3, open) : lerp(Math.sin((m - 1.8) * 2.6 + 1.6), -.2, glide);
+            if (born > 0) { c.save(); c.globalAlpha = born; drawPeng(c, .3 * BEAST.k, flap, Math.max(.1, open), t); c.restore(); }
+            // 墨霧：一大團淡墨從牠身上炸開再散掉，蓋住影片換成畫的大鵬那一下
+            const puff = Math.sin(Math.PI * clamp01(m / 2.6)), grow = Math.sqrt(clamp01(m / 1.4));
+            if (puff > .01) {
+                c.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2);
+                let sd = 21; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647, R = .62 * BEAST.k;
+                for (let i = 0; i < 64; i++) { const a = rnd() * TAU, d = Math.sqrt(rnd()) * R * (.3 + grow * .8), px = Math.cos(a) * d * 1.35, py = Math.sin(a) * d * .75, r = (.07 + rnd() * .1) * BEAST.k * (.5 + grow * .7), k = puff * (.6 + rnd() * .4);
+                    const g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, `rgba(38,42,50,${(.4 * k).toFixed(3)})`); g.addColorStop(.5, `rgba(70,74,82,${(.16 * k).toFixed(3)})`); g.addColorStop(1, 'rgba(70,74,82,0)'); c.fillStyle = g; c.fillRect(px - r, py - r, r * 2, r * 2); }
+            }
+        }
+        const alpha = m < 0 ? ease(clamp01((t - FILM.start) / .7)) : 1 - ease(clamp01((m - .5) / 1.1));
+        const sea = [lerp(-.08, 1.25, ease(clamp01(t / 2.5))), m < 0 ? 1 : 1 - ease(clamp01((m - 3.5) / 7)), m < 0 ? 0 : ease(clamp01((m - 1.6) / 5))];
+        return { canvas, pose: { kind: m < 0 ? 'film' : m < 1 ? 'morph' : 'peng' }, rect: [x - BEAST.w / 2, y - BEAST.h / 2, BEAST.w, BEAST.h], sea, film: { video, alpha, mirror: dir > 0 ? 0 : 1 } };
+    };
+    return { frameAt, filmAt, plan: (aspect, dir = Math.random() < .5 ? 1 : -1) => plan(aspect, dir) };
+}
+
+// 影片：kun-peng.mp4（5 秒），海浪蓋滿後第 2 秒開始播，放慢成 0.8 倍；播到 3.7 秒（牠剛長出翅膀、還是半鳥半魚）時影片停在那一格，墨霧炸開。
+// at 是那時候牠身體在影片畫面的位置。影片載不到或播不動時，就改用畫的鯤鵬
+const FILM = { src: 'kun-peng.mp4', start: 2, rate: .8, morph: 3.7, at: [.55, .55], after: 11 };
+function loadFilm() {
+    const video = document.createElement('video');
+    video.muted = true; video.defaultMuted = true; video.playsInline = true; video.setAttribute('playsinline', ''); video.setAttribute('muted', '');
+    video.preload = 'auto'; video.src = new URL(FILM.src, import.meta.url).href; video.load();
+    return video;
 }
 
 function mountBeast(canvas) {
     const beast = createBeast();
-    let trip = null, born = 0, nextAt = performance.now() + 20000 + Math.random() * 20000;
+    let trip = null, born = 0, nextAt = performance.now() + 20000 + Math.random() * 20000, video = null;
+    // 影片開頁 8 秒後才開始下載（約 0.8 MB），不跟行事曆搶
+    setTimeout(() => { video = loadFilm(); }, 8000);
+    const end = now => { trip = null; nextAt = now + 180000 + Math.random() * 180000; if (video) video.pause(); return null; };
     return {
-        spawn(now = performance.now()) { trip = beast.plan(canvas.clientWidth / canvas.clientHeight); born = now; },
+        spawn(now = performance.now()) {
+            trip = beast.plan(canvas.clientWidth / canvas.clientHeight); born = now;
+            if (!video) video = loadFilm();
+            trip.film = video.readyState >= 1 && !video.error; trip.played = false; trip.morphAt = null;
+        },
         frame(now) {
             if (!trip && now >= nextAt) this.spawn(now);
             if (!trip) return null;
             const t = (now - born) / 1000;
-            if (t > trip.total) { trip = null; nextAt = now + 180000 + Math.random() * 180000; return null; }
+            if (trip.film) {
+                if (t >= FILM.start && !trip.played) {
+                    trip.played = true; video.currentTime = 0; video.playbackRate = FILM.rate;
+                    video.play().catch(() => { if (trip && trip.morphAt === null) trip.film = false; });
+                }
+                // 影片卡住播不動，就改用畫的鯤鵬接下去
+                if (trip.played && trip.morphAt === null && t > FILM.start + 2.5 && video.currentTime < .2) { trip.film = false; video.pause(); }
+                if (trip.played && trip.morphAt === null && (video.currentTime >= FILM.morph || video.ended)) { trip.morphAt = t; video.pause(); }
+                if (trip.film) {
+                    const m = trip.morphAt === null ? -1 : t - trip.morphAt;
+                    if (m > FILM.after || t > 40) return end(now);
+                    return beast.filmAt(trip, t, m, video);
+                }
+            }
+            if (t > trip.total) return end(now);
             return beast.frameAt(trip, t);
         }
     };
