@@ -147,8 +147,9 @@ void main() {
             vec2 bt = (p - beastRect.xy) / beastRect.zw;
             if (bt.x > 0. && bt.x < 1. && bt.y > 0. && bt.y < 1.) {
                 vec4 b = texture(beast, bt); vec2 c = b.rg / max(b.a, .001);
-                vec3 stone = mix(vec3(.12, .11, .11), vec3(.66, .62, .57), c.r) * mix(vec3(1.), light, .7) * mix(1., .32, night);
-                col = mix(col, mix(stone, haze, .14 + .5 * fog + .25 * gloom), b.a);
+                float grain = fbm(bt * vec2(70., 52.) + 3.), cells = ridged(bt * vec2(26., 20.) + 7.);
+                vec3 stone = mix(vec3(.11, .1, .1), vec3(.68, .63, .57), c.r * (.78 + .32 * grain) - (cells - .6) * .1) * mix(vec3(1.), light, .7) * mix(1., .32, night);
+                col = mix(col, mix(stone, haze, .07 + .5 * fog + .25 * gloom), b.a);
                 col += magma * (b.g * 1.5 + textureLod(beast, bt, 3.).g * .9);
             }
         }
@@ -406,59 +407,86 @@ function pose(trip, t) {
 
 // 畫一格：面向右，腳在 (0, 0)，往上是負的；u 是身高（像素）。回傳嘴巴在畫布上的位置
 // 造型：前傾、用後腿走、拖著長尾巴的岩石恐龍；頭上一對往前彎的角，身側有熔岩裂紋。背上沒有背板，蓄力時亮的是喉嚨、胸口和角
+// R 是明暗（用漸層畫出立體感），G 是會發光的地方；岩石紋理在 shader 加
 function drawBeast(c, u, p, t) {
-    const tone = (v, g = 0) => `rgb(${v * 255 | 0},${Math.min(1, g) * 255 | 0},0)`, glow = g => tone(.3, g * p.glow);
+    const tone = (v, g = 0) => `rgb(${clamp01(v) * 255 | 0},${clamp01(g) * 255 | 0},0)`, glow = g => tone(.3, g * p.glow);
+    const shade = (x0, y0, x1, y1, a, b, g = 0) => { const s = c.createLinearGradient(x0 * u, y0 * u, x1 * u, y1 * u); s.addColorStop(0, tone(a, g)); s.addColorStop(1, tone(b, g)); return s; };
+    const path = (draw, fill) => { c.fillStyle = fill; c.beginPath(); draw((x, y) => [x * u, y * u]); c.fill(); };
     const line = (pts, w, color) => { c.strokeStyle = color; c.lineWidth = w * u; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x * u, y * u)); c.stroke(); };
-    const shape = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x * u, y * u)); c.closePath(); c.fill(); };
-    const blob = (x, y, rx, ry, color) => { c.fillStyle = color; c.beginPath(); c.ellipse(x * u, y * u, rx * u, ry * u, 0, 0, Math.PI * 2); c.fill(); };
-    const walking = p.kind === 'walk', sway = Math.sin(t * 1.3) * .03 + (walking ? Math.sin(p.walk) * .025 : 0), hipY = -.5 + p.crouch;
+    const crack = (pts, w, g) => { line(pts, w * 1.8, tone(.22)); line(pts, w, glow(g)); };
+    const walking = p.kind === 'walk', sway = Math.sin(t * 1.3) * .03 + (walking ? Math.sin(p.walk) * .025 : 0), hipY = -.52 + p.crouch;
     c.lineCap = c.lineJoin = 'round';
-    // 後腿：粗大腿、反折的小腿、三趾的腳；蹲低時膝蓋彎更多
-    const leg = (x, phase, v) => {
-        const swing = walking ? Math.sin(phase) : 0, lift = walking ? Math.max(0, Math.cos(phase)) * .05 : 0, foot = [x + .04 + swing * .13, -lift];
-        const knee = [x + .1 + swing * .06 + p.crouch * .8, hipY + .2 + p.crouch * .3 - lift * .3], ankle = [x - .02 + swing * .1, -.1 - lift];
-        line([[x, hipY], knee], .2, tone(v)); line([knee, ankle], .11, tone(v)); line([ankle, foot], .08, tone(v));
-        for (const k of [-1, 0, 1]) line([foot, [foot[0] + .09, foot[1] + .005 + k * .012]], .03, tone(v * .85));
-        if (v > .4) line([[x + .02, hipY + .04], [knee[0] - .02, knee[1] - .04]], .014, glow(.7));
+
+    // 後腿：大腿是一塊肌肉、小腿往後折、三趾腳掌；遠的那隻比較暗
+    const leg = (x, phase, dark) => {
+        const swing = walking ? Math.sin(phase) : 0, lift = walking ? Math.max(0, Math.cos(phase)) * .05 : 0;
+        const knee = [x + .1 + swing * .07 + p.crouch * .9, hipY + .23 + p.crouch * .25 - lift * .3], ankle = [x - .03 + swing * .1, -.1 - lift], toe = [x + .06 + swing * .13, -lift];
+        const k = dark ? .55 : 1;
+        path(m => { c.moveTo(...m(ankle[0] - .035, ankle[1])); c.quadraticCurveTo(...m(knee[0] - .02, knee[1] + .06), ...m(knee[0] - .05, knee[1] - .02)); c.lineTo(...m(knee[0] + .05, knee[1] - .03)); c.quadraticCurveTo(...m(knee[0] + .03, knee[1] + .08), ...m(ankle[0] + .035, ankle[1] + .01)); c.closePath(); },
+            shade(0, knee[1], 0, ankle[1], .48 * k, .3 * k));
+        path(m => { c.moveTo(...m(ankle[0] - .04, ankle[1])); c.quadraticCurveTo(...m(ankle[0], ankle[1] - .03), ...m(ankle[0] + .04, ankle[1])); c.lineTo(...m(toe[0] + .02, toe[1] - .01)); c.lineTo(...m(toe[0] - .07, toe[1])); c.closePath(); }, tone(.32 * k));
+        for (const d of [-.012, 0, .012]) line([[toe[0] - .01, toe[1] - .012 + d], [toe[0] + .07, toe[1] + d * 1.6]], .016, tone(.62 * k));
+        path(m => { c.ellipse(...m(x + .05 + p.crouch * .4, hipY + .1), .12 * u, .16 * u, -.45 + p.crouch * 2, 0, Math.PI * 2); }, shade(x - .1, hipY, x + .12, hipY + .26, .4 * k, .22 * k));
+        const hi = c.createRadialGradient((x - .01) * u, (hipY + .02) * u, 0, (x - .01) * u, (hipY + .02) * u, .17 * u); hi.addColorStop(0, `rgba(${.72 * k * 255 | 0},0,0,.85)`); hi.addColorStop(1, `rgba(${.72 * k * 255 | 0},0,0,0)`);
+        path(m => c.ellipse(...m(x + .02, hipY + .06), .16 * u, .2 * u, -.35, 0, Math.PI * 2), hi);
+        if (!dark) crack([[x - .04, hipY + .02], [x + .03, hipY + .1], [x + .02, hipY + .18], [knee[0] - .01, knee[1] - .02]], .009, .75);
     };
+    const arm = (dark, swing) => {
+        const k = dark ? .55 : 1, s = walking ? Math.sin(p.walk + swing) * .03 : 0;
+        line([[.33, -.1], [.39 + s, -.02], [.43 + s, -.04]], .04, tone(.46 * k));
+        for (const d of [-.01, .01]) line([[.43 + s, -.04], [.47 + s, -.02 + d]], .012, tone(.66 * k));
+    };
+
     c.save(); c.translate(p.shake * u * 8, 0);
-    leg(-.1, p.walk + Math.PI, .26);
+    leg(-.1, p.walk + Math.PI, true); arm(true, Math.PI);
     c.save(); c.translate(0, (hipY + (walking ? -Math.abs(Math.sin(p.walk)) * .012 : 0)) * u); c.rotate(p.lean);
-    // 身體和尾巴（原點在屁股）
-    c.fillStyle = tone(.42); c.beginPath();
-    c.moveTo(-.82 * u, (.12 + sway) * u); c.quadraticCurveTo(-.45 * u, (-.06 + sway * .4) * u, -.12 * u, -.2 * u);
-    c.quadraticCurveTo(.1 * u, -.26 * u, .3 * u, -.24 * u); c.lineTo(.38 * u, -.3 * u); c.lineTo(.44 * u, -.14 * u);
-    c.quadraticCurveTo(.38 * u, -.02 * u, .3 * u, .02 * u); c.quadraticCurveTo(.1 * u, .1 * u, -.12 * u, .08 * u);
-    c.quadraticCurveTo(-.45 * u, (.08 + sway * .4) * u, -.82 * u, (.14 + sway) * u); c.closePath(); c.fill();
-    shape([[-.1, -.19], [.12, -.25], [.26, -.22], [.16, -.12], [-.04, -.1]], tone(.56));
-    shape([[-.42, -.06 + sway * .4], [-.16, -.17], [-.08, -.08], [-.36, .0 + sway * .4]], tone(.5));
-    shape([[-.05, .07], [.2, .02], [.3, .02], [.1, .1]], tone(.3)); shape([[-.6, .08 + sway * .7], [-.3, .04 + sway * .4], [-.25, .08 + sway * .4], [-.6, .12 + sway * .7]], tone(.33));
-    line([[-.5, .02 + sway * .6], [-.36, -.03 + sway * .4], [-.26, .03 + sway * .3], [-.12, -.06]], .02, glow(.8));
-    line([[-.02, -.06], [.08, -.15], [.14, -.06], [.24, -.12]], .022, glow(1));
+    // 身體和尾巴（原點在屁股）：一整塊圓滑的輪廓，上亮下暗
+    path(m => {
+        c.moveTo(...m(-1, .02 + sway)); c.bezierCurveTo(...m(-.78, -.02 + sway * .7), ...m(-.5, -.12 + sway * .3), ...m(-.24, -.2));
+        c.bezierCurveTo(...m(-.08, -.3), ...m(.12, -.3), ...m(.26, -.26)); c.bezierCurveTo(...m(.34, -.27), ...m(.38, -.31), ...m(.42, -.36));
+        c.lineTo(...m(.56, -.3)); c.bezierCurveTo(...m(.56, -.18), ...m(.48, -.08), ...m(.4, -.02));
+        c.bezierCurveTo(...m(.3, .1), ...m(.12, .15), ...m(-.06, .13)); c.bezierCurveTo(...m(-.3, .12), ...m(-.55, .06 + sway * .3), ...m(-1, .045 + sway)); c.closePath();
+    }, shade(-.1, -.3, .05, .15, .74, .2));
+    // 肚子比較淺的那條
+    path(m => { c.moveTo(...m(.54, -.22)); c.bezierCurveTo(...m(.5, -.1), ...m(.36, .06), ...m(.1, .12)); c.quadraticCurveTo(...m(.3, .02), ...m(.42, -.1)); c.closePath(); }, tone(.46));
+    // 上面亮、下面暗的光影，只蓋在已經畫好的身體上
+    c.globalCompositeOperation = 'source-atop';
+    const light = c.createLinearGradient(0, -.32 * u, 0, .16 * u);
+    light.addColorStop(0, 'rgba(235,0,0,.45)'); light.addColorStop(.35, 'rgba(120,0,0,0)'); light.addColorStop(.7, 'rgba(20,0,0,.15)'); light.addColorStop(1, 'rgba(10,0,0,.6)');
+    c.fillStyle = light; c.fillRect(-1.1 * u, -.4 * u, 1.8 * u, .6 * u); c.globalCompositeOperation = 'source-over';
+    // 熔岩裂紋：沿著身側、尾巴
+    crack([[-.7, .08 + sway * .8], [-.55, .04 + sway * .6], [-.45, .07 + sway * .5], [-.3, -.02 + sway * .3], [-.16, .0]], .011, .8);
+    crack([[-.12, -.12], [-.02, -.05], [.06, -.12], [.16, -.06], [.22, -.12]], .012, 1); crack([[.06, -.12], [.08, -.18]], .008, .7);
     // 喉嚨和胸口：蓄力時越來越亮
-    if (p.charge > .02) { c.globalAlpha = Math.min(1, p.charge * 1.5); c.save(); c.rotate(-.5); blob(.34 * Math.cos(.5) - .08 * Math.sin(.5) + .02, .34 * Math.sin(.5) - .08 * Math.cos(.5) - .03, .09, .035, tone(.42, p.charge)); c.restore(); blob(.2, -.03, .06, .035, tone(.4, p.charge * .8)); c.globalAlpha = 1; }
-    // 小前肢
-    line([[.26, -.02], [.34, .06], [.38, .04]], .045, tone(.5)); for (const k of [0, 1]) line([[.38, .04], [.42, .06 + k * .02]], .015, tone(.4));
-    // 頭：從脖子往前伸，壓低；蓄力時往後仰，噴的時候往前
-    c.save(); c.translate(.4 * u, -.24 * u); c.rotate(p.head);
-    for (const [dx, v] of [[.03, .56], [0, .74]]) {
-        c.fillStyle = tone(v, p.charge * .7); c.beginPath(); c.moveTo((.06 + dx) * u, -.08 * u);
-        c.bezierCurveTo((.04 + dx) * u, -.21 * u, (.16 + dx) * u, -.27 * u, (.27 + dx) * u, -.22 * u);
-        c.bezierCurveTo((.18 + dx) * u, -.2 * u, (.14 + dx) * u, -.14 * u, (.15 + dx) * u, -.08 * u); c.fill();
+    if (p.charge > .02) {
+        c.globalAlpha = Math.min(1, p.charge * 1.5);
+        path(m => { c.moveTo(...m(.54, -.26)); c.bezierCurveTo(...m(.53, -.16), ...m(.47, -.08), ...m(.4, -.03)); c.quadraticCurveTo(...m(.45, -.15), ...m(.48, -.27)); c.closePath(); }, tone(.5, p.charge));
+        path(m => c.ellipse(...m(.3, -.02), .08 * u, .04 * u, -.5, 0, Math.PI * 2), tone(.45, p.charge * .8));
+        c.globalAlpha = 1;
     }
+    // 頭：從脖子往前伸，壓低；蓄力時往後仰，噴的時候往前
+    c.save(); c.translate(.47 * u, -.33 * u); c.rotate(p.head); c.scale(1.3, 1.3);
+    for (const [dx, v] of [[.025, .5], [0, .78]]) path(m => {
+        c.moveTo(...m(.02 + dx, -.075)); c.bezierCurveTo(...m(-.01 + dx, -.16), ...m(.09 + dx, -.21), ...m(.19 + dx, -.2));
+        c.bezierCurveTo(...m(.12 + dx, -.18), ...m(.08 + dx, -.13), ...m(.09 + dx, -.08)); c.closePath();
+    }, shade(.1, -.08, .26, -.22, v, v + .15, p.charge * .75));
     c.fillStyle = tone(.85, Math.min(1, p.glow * 1.1 + p.charge * .5)); c.beginPath(); c.moveTo(.05 * u, 0); c.lineTo(.3 * u, 0); c.lineTo(.05 * u, (.02 + p.mouth * .13) * u); c.fill();
-    c.save(); c.translate(.04 * u, .02 * u); c.rotate(p.mouth * .45);
-    shape([[-.04, -.015], [.25, -.01], [.24, .035], [.1, .06], [-.04, .06]], tone(.38));
-    for (let i = 0; i < 4; i++) line([[(.09 + i * .042), -.01], [(.1 + i * .042), -.032]], .013, tone(.88));
+    c.save(); c.translate(.03 * u, .02 * u); c.rotate(p.mouth * .45);
+    path(m => { c.moveTo(...m(-.03, -.01)); c.lineTo(...m(.25, -.008)); c.quadraticCurveTo(...m(.25, .03), ...m(.2, .04)); c.quadraticCurveTo(...m(.08, .065), ...m(-.03, .055)); c.closePath(); }, shade(0, -.01, 0, .06, .42, .24));
+    for (let i = 0; i < 5; i++) path(m => { c.moveTo(...m(.07 + i * .036, -.008)); c.lineTo(...m(.082 + i * .036, -.03)); c.lineTo(...m(.094 + i * .036, -.008)); }, tone(.9));
     c.restore();
-    shape([[-.02, -.08], [.12, -.11], [.26, -.08], [.33, -.03], [.32, .01], [.04, .02], [-.04, -.03]], tone(.5));
-    shape([[.1, -.11], [.23, -.09], [.2, -.06], [.1, -.065]], tone(.64));
-    for (let i = 0; i < 4; i++) line([[(.12 + i * .042), .005], [(.13 + i * .042), .03]], .013, tone(.88));
-    line([[.17, -.05], [.22, -.055]], .022, glow(1.4));
+    path(m => {
+        c.moveTo(...m(-.04, -.03)); c.bezierCurveTo(...m(-.03, -.09), ...m(.06, -.115), ...m(.14, -.105)); c.bezierCurveTo(...m(.22, -.095), ...m(.3, -.06), ...m(.335, -.025));
+        c.quadraticCurveTo(...m(.34, .0), ...m(.31, .008)); c.lineTo(...m(.05, .012)); c.quadraticCurveTo(...m(-.02, .01), ...m(-.04, -.03)); c.closePath();
+    }, shade(0, -.11, 0, .01, .7, .38));
+    for (let i = 0; i < 5; i++) path(m => { c.moveTo(...m(.09 + i * .038, .008)); c.lineTo(...m(.1 + i * .038, .03)); c.lineTo(...m(.112 + i * .038, .008)); }, tone(.9));
+    line([[.1, -.095], [.17, -.09], [.22, -.075]], .016, tone(.3));
+    path(m => c.ellipse(...m(.165, -.062), .022 * u, .011 * u, -.15, 0, Math.PI * 2), tone(.25, Math.min(1, .5 + p.glow)));
+    path(m => c.ellipse(...m(.3, -.035), .01 * u, .006 * u, 0, 0, Math.PI * 2), tone(.2));
     const m = c.getTransform(), mouth = [m.a * .33 * u + m.c * .02 * u + m.e, m.b * .33 * u + m.d * .02 * u + m.f];
     c.restore();
     c.restore();
-    leg(.04, p.walk, .48);
+    arm(false, 0); leg(.05, p.walk, false);
     c.restore();
     return mouth;
 }
