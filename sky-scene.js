@@ -182,7 +182,7 @@ void main() {
         vec2 dv = normalize(vec2(beam.z, .16)), d = p - beam.xy; float along = dot(d, dv), side = abs(d.x * dv.y - d.y * dv.x);
         float w = .006 + .0025 * sin(time * 41. + along * 60.) + max(along, 0.) * .012;
         col *= 1. + vec3(.3, .14, .04) * beam.w * .6;
-        if (along > 0.) col += (vec3(1., .94, .78) * exp(-side * side / (w * w)) * 1.3 + magma * exp(-side / (w * 3.2)) * .6) * smoothstep(0., .02, along) * beam.w;
+        if (along > 0.) col = mix(col, vec3(1., .5, .14), clamp(exp(-side / (w * 2.6)) * .75, 0., 1.) * smoothstep(0., .02, along) * beam.w) + vec3(1., .9, .65) * exp(-side * side / (w * w)) * 1.2 * smoothstep(0., .02, along) * beam.w;
         col += vec3(1., .6, .25) * exp(-length(d) * 26.) * beam.w;
     }
 
