@@ -172,40 +172,37 @@ void main() {
 
     if (rain > 0.) col += mix(vec3(.85, .9, .95), vec3(.42, .5, .62), night) * (rainLayer(p, 1., 5.2) * .34 + rainLayer(p + 3., 1.7, 6.6) * .22 + rainLayer(p + 7., 2.7, 8.) * .13) * smoothstep(.1, .3, p.y);
     if (snow > 0.) col = mix(col, mix(vec3(1.), vec3(.7, .76, .88), night), min(1., snowLayer(p, 13., .07) * .95 + snowLayer(p + 5., 24., .05) * .75 + snowLayer(p + 9., 42., .035) * .5));
-    // ── 鯤鵬出場：中式海水紋湧上來蓋滿畫面，最後拉長成一道道風紋散掉 ──
+    // ── 鯤鵬出場：水墨海浪一層層湧上來蓋滿畫面，最後拉長成一道道風散掉 ──
     if (ocean.y > 0.) {
-        float w = ocean.z, surface = ocean.x + .03 * sin(p.x * 7. + time * 1.5) + .015 * sin(p.x * 19. - time * 2.2);
-        vec2 q = vec2(p.x * mix(1., .22, w) - time * (.03 + w * .35), p.y + p.x * w * .3 + sin(p.x * 3. + time) * .02 * w);
-        // 平水：一排排起伏錯開的水紋，每個水紋裡是一圈圈同心線；下面的排蓋住上面的排
-        vec2 g = vec2(q.x * 7., q.y * 7. + sin(q.x * 5. + time * .9) * .6 + sin(q.x * 11. - time * 1.3) * .22);
-        float best = 9., ring = 0.;
-        for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
-            float row = floor(g.y / .5) + float(j); vec2 ctr = vec2(floor(g.x) + float(i) + .5 * mod(row, 2.), row * .5); float d = length(g - ctr);
-            if (d < .62 && ctr.y < best) { best = ctr.y; ring = d / .62; }
+        float w = ocean.z, rise = ocean.x - 1.1, cover = 0., foamy = 0., inked = 0., above = 9.;
+        vec2 q = vec2(p.x * mix(1., .3, w) - time * (.015 + w * .3), p.y);
+        vec3 wash = vec3(.93, .92, .88);
+        // 七層浪，從上往下畫，下面的浪蓋住上面的；每層浪頭是白色浪花，浪頭下方一道淡墨線，往下越來越深的藍
+        for (int i = 0; i < 7; i++) {
+            float fi = float(i), x = q.x * (2.6 + fi * .35) + fi * 1.7;
+            float crest = 1.06 - fi * .165 + rise + .03 * sin(x * 2.1 + time * (.7 + fi * .08)) + .016 * sin(x * 4.7 - time) + .06 * pow(abs(sin(x * 1.2 + time * .35 + fi)), 6.);
+            float peak = pow(abs(sin(x * 1.2 + time * .35 + fi)), 6.);
+            float depth = crest - p.y;
+            if (depth > 0.) {
+                cover = 1.;
+                wash = mix(vec3(.66, .78, .84), vec3(.2, .33, .47), smoothstep(.0, .15, depth)) * (.86 + .24 * fbm(vec2(q.x * 5. + fi * 3., p.y * 9.)));
+                foamy = smoothstep(.035, .0, depth) * (.55 + .45 * fbm(vec2(q.x * 30. + fi * 7., p.y * 50.))) + smoothstep(.06, .03, depth) * step(.72, fbm(vec2(q.x * 60. + fi, p.y * 80.)));
+                inked = smoothstep(.004, .0, abs(depth - .05 - .014 * fbm(vec2(q.x * 14., fi)))) * smoothstep(.4, .7, fbm(vec2(q.x * 9., fi + 4.))) * .7;
+            } else {
+                above = min(above, -depth);
+                // 浪尖上捲起的白色浪爪
+                float claw = smoothstep(.5, .62, fbm(vec2(q.x * 26. + fi * 5., p.y * 34. - time * .4)) + peak * .25 - (-depth) * 6.) * step(-depth, .06) * smoothstep(.15, .5, peak);
+                foamy = max(foamy * cover, claw); cover = max(cover, claw);
+            }
         }
-        float band = floor(ring * 5.), line = smoothstep(.09, .0, .5 - abs(fract(ring * 5.) - .5)); // 每一圈之間的細線
-        // 顏色用中國傳統的靛藍、石青、石綠、月白
-        vec3 indigo = vec3(.1, .19, .34), azure = vec3(.17, .4, .58), jade = vec3(.28, .56, .5), moon = vec3(.84, .9, .89), foam = vec3(.96, .97, .94);
-        vec3 water = band < 1. ? foam : band < 2. ? moon : band < 3. ? jade : band < 4. ? azure : indigo;
-        water = mix(water, indigo * .8, line * .5);
-        // 立水：畫面下方斜斜的五色長條，像古畫衣袍下襬的江崖海水
-        float slant = (p.x * .9 + p.y * 2.4) * 9. + sin(p.x * 14. + time) * .35, stripe = mod(floor(slant), 5.), edge = smoothstep(.08, .0, .5 - abs(fract(slant) - .5));
-        vec3 lishui = stripe < 1. ? indigo : stripe < 2. ? azure : stripe < 3. ? jade : stripe < 4. ? moon : azure;
-        water = mix(water, mix(lishui, indigo * .7, edge * .5), smoothstep(.31 + .02 * sin(p.x * 6. + time), .27, p.y + w * 2.));
-        // 浪花：一個個捲起來的白色漩渦
-        vec2 sc = vec2(q.x * 2.4, q.y * 3.2 + sin(q.x * 3. + time * .7) * .3), id = floor(sc), l = (fract(sc) - .5) * 2.; float r = length(l), ang = atan(l.y, l.x);
-        float curl = step(.45, hash(id + 3.)) * smoothstep(.06, .0, .5 - abs(fract(ang / 6.2832 + r * 1.9 - time * .08) - .5)) * smoothstep(.9, .55, r) * smoothstep(.05, .2, r);
-        water = mix(water, foam, curl * .85) * mix(1., .45, night);
-        // 浪頭：白色捲浪和水花
-        float crest = smoothstep(.02, .0, abs(p.y - surface + .012)) + smoothstep(.006, .0, abs(p.y - surface + .03 + .01 * sin(p.x * 40. + time * 3.)));
-        float spray = step(.985, hash(floor(vec2(p.x * 90., p.y * 90. - time * 6.)))) * smoothstep(.08, .0, p.y - surface) * step(surface, p.y);
-        float under = smoothstep(surface + .004, surface - .004, p.y);
-        vec3 seaCol = mix(water, foam, clamp(crest, 0., 1.) * (1. - w));
-        // 變成風：底色淡掉，只留下被拉長的淺色線條和漩渦在流動
-        float streak = max(smoothstep(.12, .0, .5 - abs(fract(ring * 5.) - .5)) * smoothstep(.95, .3, ring), curl);
-        vec3 windCol = mix(col, vec3(.96, .97, .98), streak * .75);
-        col = mix(col, mix(seaCol, windCol, w), under * ocean.y);
-        col = mix(col, foam, spray * ocean.y * (1. - w));
+        vec3 inkC = vec3(.16, .2, .26), foam = vec3(.98, .98, .96);
+        vec3 seaCol = mix(mix(wash, inkC, inked), foam, clamp(foamy, 0., 1.)) * mix(1., .45, night);
+        // 浪頭上濺起的水珠
+        vec2 sg = vec2(q.x * 110., p.y * 110.); float spray = step(.93, hash(floor(sg))) * smoothstep(.32, .12, length(fract(sg) - .5)) * smoothstep(.08, .0, above) * (1. - w);
+        // 變成風：底色淡掉，只留被拉長的淡墨線和白色浪花在流動，像一筆筆的風
+        vec3 windCol = mix(col, vec3(.82, .85, .87), clamp(inked * 1.6 + foamy * .5, 0., 1.) * .7);
+        col = mix(col, mix(seaCol, windCol, w), cover * ocean.y);
+        col = mix(col, foam, spray * ocean.y);
     }
     if (beastOn > .5) {
         vec2 bt = (p - beastRect.xy) / beastRect.zw;
@@ -400,112 +397,114 @@ const BEAST = { k: 300, w: 1.5, h: 1.05 };
 const ease = x => x * x * (3 - 2 * x), clamp01 = x => Math.min(1, Math.max(0, x)), lerp = (a, b, t) => a + (b - a) * t;
 const rgba = (r, g, b, a = 1) => `rgba(${r},${g},${b},${a})`;
 
-// 鯤：像鯨又像大魚，背深青灰、肚子淺（反蔭蔽），身體上下擺動前進；L 是身長（像素），面向右
+// 鯤：像座頭鯨的大魚，喉腹有一條條褶紋，胸鰭很長、後緣散成羽毛（預告牠會變成鳥）；水彩暈染加墨線。L 是身長（像素），面向右
 function drawKun(c, L, t, morph) {
-    const N = 48, spine = [], top = [], bottom = [];
+    const N = 56, spine = [], top = [], bottom = [];
+    for (let i = 0; i <= N; i++) { const s = i / N; spine.push([(.5 - s) * L, Math.sin(s * 4.6 - t * 1.5) * (.004 + .045 * s ** 1.7) * L]); }
+    // 頭大、身體長、往尾巴收細；下緣比上緣鼓（喉囊）
+    const sm = (a, b, x) => { const k = clamp01((x - a) / (b - a)); return k * k * (3 - 2 * k); };
+    const up = s => (.105 * Math.sqrt(Math.min(1, .04 + s / .26)) * (1 - .86 * sm(.12, 1.04, s)) + .011) * L;
+    const down = s => up(s) * (1.25 - .35 * s);
     for (let i = 0; i <= N; i++) {
-        const s = i / N, wave = Math.sin(s * 5.2 - t * 1.7) * (.006 + .05 * s ** 1.6) * L;
-        spine.push([(.5 - s) * L, wave]);
+        const a = spine[Math.max(0, i - 1)], b = spine[Math.min(N, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / len, ny = -(b[0] - a[0]) / len, s = i / N;
+        top.push([spine[i][0] - nx * up(s), spine[i][1] - ny * up(s)]); bottom.push([spine[i][0] + nx * down(s), spine[i][1] + ny * down(s)]);
     }
-    const half = s => (.1 * Math.sin(Math.PI * (.08 + .9 * s ** .8)) ** .7 * (1 - .3 * s) + .01) * L;
-    for (let i = 0; i <= N; i++) {
-        const [x0, y0] = spine[Math.max(0, i - 1)], [x1, y1] = spine[Math.min(N, i + 1)], len = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (y1 - y0) / len, ny = -(x1 - x0) / len, h = half(i / N);
-        top.push([spine[i][0] - nx * h, spine[i][1] - ny * h]); bottom.push([spine[i][0] + nx * h, spine[i][1] + ny * h]);
-    }
-    const outline = () => { c.beginPath(); top.forEach(p => c.lineTo(...p)); for (let i = N; i >= 0; i--) c.lineTo(...bottom[i]); c.closePath(); };
-    const at = s => spine[Math.round(s * N)], tangent = s => { const i = Math.round(s * N), a = spine[Math.max(0, i - 1)], b = spine[Math.min(N, i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]) + Math.PI; };
-    // 尾鰭：分叉，跟著身體擺
-    const [tx, ty] = at(1), ta = tangent(1);
-    c.save(); c.translate(tx, ty); c.rotate(ta + Math.PI); c.scale(.78, .78);
-    const fin = c.createLinearGradient(0, -.12 * L, 0, .12 * L); fin.addColorStop(0, rgba(38, 52, 62)); fin.addColorStop(1, rgba(70, 86, 94));
-    c.fillStyle = fin; c.beginPath(); c.moveTo(.01 * L, 0); c.bezierCurveTo(.05 * L, -.03 * L, .09 * L, -.1 * L, .15 * L, -.15 * L); c.quadraticCurveTo(.11 * L, -.05 * L, .13 * L, 0);
-    c.quadraticCurveTo(.11 * L, .05 * L, .15 * L, .14 * L); c.bezierCurveTo(.09 * L, .1 * L, .05 * L, .03 * L, .01 * L, 0); c.fill(); c.restore();
-    // 背鰭（小）和遠側的胸鰭
-    const [dx, dy] = at(.52); c.fillStyle = rgba(40, 54, 64); c.beginPath(); c.moveTo(dx + .05 * L, dy - half(.52) + .004 * L); c.quadraticCurveTo(dx - .01 * L, dy - half(.52) - .05 * L, dx - .06 * L, dy - half(.52) - .045 * L); c.quadraticCurveTo(dx - .03 * L, dy - half(.52) - .01 * L, dx - .06 * L, dy - half(.5) + .01 * L); c.fill();
-    const pectoral = (dark, swing) => {
-        const [px, py] = at(.26), grow = 1 + morph * 1.6;
-        c.save(); c.translate(px, py + .05 * L); c.rotate(.5 + swing);
-        const g = c.createLinearGradient(0, 0, -.2 * L * grow, 0); g.addColorStop(0, dark ? rgba(46, 58, 66) : rgba(88, 104, 110)); g.addColorStop(1, dark ? rgba(30, 40, 48) : rgba(52, 66, 74));
-        c.fillStyle = g; c.beginPath(); c.moveTo(.02 * L, -.015 * L); c.bezierCurveTo(-.06 * L * grow, -.03 * L, -.16 * L * grow, -.01 * L, -.22 * L * grow, .03 * L * grow);
-        c.bezierCurveTo(-.13 * L * grow, .04 * L, -.05 * L, .03 * L, .02 * L, .015 * L); c.fill();
+    const at = s => spine[Math.round(clamp01(s) * N)], edge = (list, s) => list[Math.round(clamp01(s) * N)];
+    const outline = () => { c.beginPath(); c.moveTo(...top[0]); top.forEach(p => c.lineTo(...p)); for (let i = N; i >= 0; i--) c.lineTo(...bottom[i]); c.closePath(); };
+    const ink = (w, a = .85) => { c.strokeStyle = `rgba(24,30,38,${a})`; c.lineWidth = w * L; c.lineCap = c.lineJoin = 'round'; };
+    let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    // 長胸鰭：鯨鰭的形狀，後緣一根根像羽毛；化身時會變長
+    const flipper = (near, swing) => {
+        const root = edge(bottom, .28), grow = 1 + morph * .8, len = .46 * L * grow;
+        c.save(); c.translate(root[0], root[1] - .015 * L); c.rotate(2.72 + swing);
+        if (!near) c.globalAlpha *= .65;
+        // 後緣一片片軟軟的羽毛（從根部的藍綠到尖端的米黃）
+        for (let i = 0; i < 15; i++) {
+            const k = i / 14, x = len * (.08 + k * .84), fl = (.05 + .05 * Math.sin(k * 3.1)) * L * grow * (1 - k * .4), hue = [[64, 110, 130], [96, 140, 140], [150, 160, 120], [200, 180, 120], [220, 214, 196]][Math.min(4, i / 3 | 0)];
+            const g = c.createLinearGradient(x, .02 * L, x + .02 * L, .02 * L + fl); g.addColorStop(0, rgba(...hue, .9)); g.addColorStop(1, rgba(...hue, .25));
+            c.fillStyle = g; c.beginPath(); c.moveTo(x - .022 * L, .018 * L); c.bezierCurveTo(x - .02 * L, .02 * L + fl * .7, x + .01 * L, .02 * L + fl, x + .022 * L, .02 * L + fl * .95); c.bezierCurveTo(x + .02 * L, .02 * L + fl * .4, x + .02 * L, .03 * L, x + .022 * L, .016 * L); c.fill();
+            ink(.0018, .35); c.beginPath(); c.moveTo(x, .02 * L); c.quadraticCurveTo(x + .004 * L, .02 * L + fl * .6, x + .015 * L, .02 * L + fl * .9); c.stroke();
+        }
+        const g = c.createLinearGradient(0, 0, len, 0); g.addColorStop(0, rgba(40, 66, 92)); g.addColorStop(.6, rgba(66, 100, 118)); g.addColorStop(1, rgba(150, 168, 164));
+        // 鰭本體：微微往下彎、越往尖端越細
+        const lead = () => { c.moveTo(0, -.032 * L); c.bezierCurveTo(len * .35, -.05 * L, len * .7, -.01 * L, len, .035 * L); };
+        c.fillStyle = g; c.beginPath(); lead(); c.bezierCurveTo(len * .72, .04 * L, len * .35, .04 * L, 0, .03 * L); c.fill();
+        ink(.004); c.beginPath(); lead(); c.stroke();
         c.restore();
     };
-    pectoral(true, Math.sin(t * 1.2 + 1) * .25 - .4);
-    // 身體：上深下淺
-    outline(); const body = c.createLinearGradient(0, -.11 * L, 0, .11 * L);
-    body.addColorStop(0, rgba(30, 44, 54)); body.addColorStop(.38, rgba(62, 80, 90)); body.addColorStop(.62, rgba(150, 160, 158)); body.addColorStop(1, rgba(214, 216, 206));
+    flipper(false, Math.sin(t * 1.1 + 1.2) * .18 + .1);
+    // 尾鰭：寬大、後緣有缺刻
+    const tail = at(1), tb = at(.96), ta = Math.atan2(tail[1] - tb[1], tail[0] - tb[0]);
+    c.save(); c.translate(...tail); c.rotate(ta);
+    const fg = c.createLinearGradient(0, -.14 * L, 0, .14 * L); fg.addColorStop(0, rgba(40, 62, 92)); fg.addColorStop(1, rgba(96, 120, 140));
+    c.fillStyle = fg; c.beginPath(); c.moveTo(-.01 * L, 0); c.bezierCurveTo(.04 * L, -.04 * L, .08 * L, -.13 * L, .13 * L, -.17 * L);
+    for (let i = 0; i <= 6; i++) c.lineTo((.13 - i * .01 + (i % 2) * .012) * L, (-.17 + i * .028) * L);
+    c.quadraticCurveTo(.06 * L, 0, .09 * L, .0); for (let i = 0; i <= 6; i++) c.lineTo((.07 + i * .01 - (i % 2) * .012) * L, (i * .028) * L);
+    c.bezierCurveTo(.08 * L, .13 * L, .04 * L, .04 * L, -.01 * L, 0); c.fill(); ink(.004); c.stroke(); c.restore();
+    // 身體：背靛藍、肚子米白
+    outline(); const body = c.createLinearGradient(0, -.1 * L, 0, .12 * L);
+    body.addColorStop(0, rgba(36, 58, 88)); body.addColorStop(.35, rgba(58, 100, 120)); body.addColorStop(.55, rgba(150, 170, 168)); body.addColorStop(.75, rgba(226, 222, 206)); body.addColorStop(1, rgba(240, 236, 222));
     c.fillStyle = body; c.fill();
     c.save(); outline(); c.clip();
-    // 鱗片、斑點、側線：很淡，只在身體裡面
-    c.lineWidth = .0022 * L; c.strokeStyle = rgba(255, 255, 255, .1);
-    for (let s = .06; s < .95; s += .022) {
-        const [x, y] = at(s), h = half(s);
-        for (let v = -h * .9; v < h * .9; v += .022 * L) { c.beginPath(); c.arc(x - .006 * L, y + v + (Math.round(s / .022) % 2) * .011 * L, .012 * L, -1.2, 1.2); c.stroke(); }
+    // 水彩暈染：幾團半透明的青、綠、紫、藍
+    for (let i = 0; i < 16; i++) {
+        const s = .08 + rnd() * .8, [x, y] = at(s), r = (.04 + rnd() * .07) * L, cy = y - up(s) * (.1 + rnd() * .6), col = [[60, 140, 140], [90, 150, 110], [110, 90, 150], [50, 90, 150], [140, 170, 120]][i % 5];
+        const g = c.createRadialGradient(x, cy, 0, x, cy, r); g.addColorStop(0, rgba(...col, .4)); g.addColorStop(1, rgba(...col, 0)); c.fillStyle = g; c.fillRect(x - r, cy - r, r * 2, r * 2);
     }
-    for (const [s, v, r] of [[.18, -.03, .02], [.33, -.05, .014], [.41, .01, .012], [.6, -.02, .018], [.72, .0, .01]]) { const [x, y] = at(s); c.fillStyle = rgba(190, 200, 196, .14); c.beginPath(); c.ellipse(x, y + v * L, r * L, r * .6 * L, 0, 0, 7); c.fill(); }
-    c.strokeStyle = rgba(200, 210, 206, .35); c.lineWidth = .003 * L; c.beginPath(); for (let s = .1; s <= .9; s += .02) { const [x, y] = at(s); c.lineTo(x, y - half(s) * .1); } c.stroke();
-    // 上緣一點天光
-    const rim = c.createLinearGradient(0, -.11 * L, 0, -.03 * L); rim.addColorStop(0, rgba(190, 210, 220, .35)); rim.addColorStop(1, rgba(190, 210, 220, 0)); c.fillStyle = rim; c.fillRect(-.6 * L, -.2 * L, 1.2 * L, .2 * L);
+    // 背上一小片鱗
+    for (let i = 0; i < 22; i++) { const s = .42 + (i % 6) * .025, row = Math.floor(i / 6), [x, y] = at(s); c.strokeStyle = rgba(30, 60, 80, .45); c.lineWidth = .002 * L; c.fillStyle = rgba(...[[90, 160, 140], [170, 190, 120], [70, 130, 160]][i % 3], .55); c.beginPath(); c.arc(x, y - up(s) * .55 + row * .014 * L, .009 * L, Math.PI, 0); c.fill(); c.stroke(); }
+    // 喉腹褶紋：從下巴一路往後的細線
+    ink(.0022, .45);
+    for (let k = 1; k <= 7; k++) { c.beginPath(); for (let s = .02; s <= .5; s += .02) { const [x, y] = at(s), d = down(s) * (1 - k * .11); c.lineTo(x, y + d); } c.stroke(); }
     c.restore();
-    // 頭：嘴線、眼睛、腮
-    const [hx, hy] = at(.02);
-    c.strokeStyle = rgba(20, 26, 30, .7); c.lineWidth = .004 * L; c.beginPath(); c.moveTo(hx + .012 * L, hy + .02 * L); c.quadraticCurveTo(hx - .04 * L, hy + .045 * L, hx - .085 * L, hy + .035 * L); c.stroke();
-    const [ex, ey] = at(.1); c.fillStyle = rgba(14, 16, 18); c.beginPath(); c.ellipse(ex, ey - .012 * L, .009 * L, .007 * L, 0, 0, 7); c.fill();
-    c.fillStyle = rgba(235, 240, 240, .8); c.beginPath(); c.arc(ex + .003 * L, ey - .015 * L, .0022 * L, 0, 7); c.fill();
-    const [gx, gy] = at(.17); c.strokeStyle = rgba(25, 34, 40, .45); c.lineWidth = .003 * L; c.beginPath(); c.arc(gx + .03 * L, gy, .065 * L, 2.3, 3.9); c.stroke();
-    pectoral(false, Math.sin(t * 1.2) * .3 - .3);
+    // 墨線輪廓，下巴、嘴線、頭上的小疙瘩、眼睛
+    ink(.005); outline(); c.stroke();
+    const jaw = [at(.02), at(.1), at(.2), at(.26)];
+    ink(.004); c.beginPath(); c.moveTo(jaw[0][0], jaw[0][1] + .01 * L); jaw.slice(1).forEach(([x, y], i) => c.lineTo(x, y + (.025 + i * .006) * L)); c.stroke();
+    for (let i = 0; i < 7; i++) { const s = .03 + i * .025, p = edge(top, s); c.fillStyle = rgba(30, 40, 50, .7); c.beginPath(); c.arc(p[0], p[1] + .004 * L, .0045 * L, 0, 7); c.fill(); }
+    const eye = at(.24); c.fillStyle = rgba(16, 18, 22); c.beginPath(); c.ellipse(eye[0], eye[1] + .012 * L, .007 * L, .005 * L, 0, 0, 7); c.fill();
+    c.fillStyle = rgba(240, 240, 230, .9); c.beginPath(); c.arc(eye[0] + .002 * L, eye[1] + .01 * L, .0018 * L, 0, 7); c.fill();
+    ink(.003, .6); c.beginPath(); c.arc(eye[0] - .004 * L, eye[1] + .012 * L, .015 * L, 2.4, 4.2); c.stroke();
+    flipper(true, Math.sin(t * 1.1) * .22);
 }
 
-// 大鵬：從地上往上看的大鵰，翅膀張開像天上垂下的雲（「其翼若垂天之雲」）；f 是拍翅（-1 到 1），B 是身長（像素），面向右
-// 從下往上看，兩隻翅膀一上一下對稱展開；拍翅時翅膀朝向我們或遠離，看起來會變短，翼尖也會前後擺
+// 大鵬：水墨老鷹，正面往上飛、兩翼大大張開；翅膀是一筆一筆的墨色羽毛，前緣一條淡色覆羽，胸口淺色。f 是拍翅（-1 往下、1 往上），B 是體長（像素）
 function drawPeng(c, B, f) {
-    const P = (o, u, t, a, b) => [o[0] + u[0] * a + t[0] * b, o[1] + u[1] * a + t[1] * b];
-    const quill = (x, y, a, len, wid, base, tip) => {
-        c.save(); c.translate(x, y); c.rotate(a);
-        const g = c.createLinearGradient(0, 0, len, 0); g.addColorStop(0, base); g.addColorStop(1, tip);
-        c.fillStyle = g; c.beginPath(); c.moveTo(0, -wid * .5); c.bezierCurveTo(len * .5, -wid * .6, len * .85, -wid * .45, len, 0); c.bezierCurveTo(len * .85, wid * .35, len * .5, wid * .55, 0, wid * .5); c.fill();
+    let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const stroke = (x, y, a, len, wid, shade, alpha = .9) => {
+        c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = `rgba(${shade},${shade},${shade + 4},${alpha})`;
+        c.beginPath(); c.moveTo(0, -wid / 2); c.bezierCurveTo(len * .4, -wid * .7, len * .8, -wid * .35, len, -wid * .05); c.lineTo(len * .96, wid * .12); c.bezierCurveTo(len * .7, wid * .4, len * .3, wid * .6, 0, wid / 2); c.fill();
+        // 乾筆的飛白
+        c.strokeStyle = `rgba(235,232,224,${alpha * .35})`; c.lineWidth = Math.max(.5, wid * .06);
+        for (let i = 0; i < 3; i++) { const o = (rnd() - .5) * wid * .6; c.beginPath(); c.moveTo(len * (.2 + rnd() * .2), o); c.lineTo(len * (.6 + rnd() * .3), o * .6); c.stroke(); }
         c.restore();
     };
-    const reach = .5 + .5 * Math.cos(f * 1.15), curl = Math.sin(f * 1.15);
     const wing = side => {
-        const len = 2.1 * B * reach, S = [.04 * B, side * .05 * B], a = side * (Math.PI / 2 + .22 + curl * .12), u = [Math.cos(a), Math.sin(a)];
-        let t = [-u[1], u[0]]; if (t[0] > 0) t = [-t[0], -t[1]];
-        const turn = Math.sign(u[0] * t[1] - u[1] * t[0]) || 1, W = P(S, u, t, len * .42, -len * .02);
-        // 翼尖分開的指狀飛羽
-        for (let i = 0; i < 7; i++) { const k = i / 6, o = P(S, u, t, len * (.74 - k * .14), len * (.05 + k * .1)); quill(...o, Math.atan2(u[1], u[0]) + turn * k * .5, len * (.3 - k * .05), len * .05, rgba(70, 60, 52), rgba(20, 18, 16)); }
-        // 翅膀下面：前緣是淺色的覆羽，往後是有橫斑的飛羽，邊緣暗
-        const g = c.createLinearGradient(...W, ...P(W, u, t, 0, len * .36));
-        g.addColorStop(0, rgba(214, 190, 146)); g.addColorStop(.3, rgba(150, 120, 86)); g.addColorStop(.55, rgba(120, 108, 96)); g.addColorStop(1, rgba(48, 42, 38));
-        c.fillStyle = g; c.beginPath(); c.moveTo(...S); c.quadraticCurveTo(...P(S, u, t, len * .2, -len * .05), ...W); c.quadraticCurveTo(...P(S, u, t, len * .66, -len * .02), ...P(S, u, t, len * .76, len * .06));
-        const edge = [P(S, u, t, len * .7, len * .22), P(S, u, t, len * .48, len * .33), P(S, u, t, len * .22, len * .35), P(S, u, t, 0, len * .27), [-.24 * B, side * .06 * B]];
-        let last = P(S, u, t, len * .76, len * .06);
-        for (const pt of edge) { for (let s = 1; s <= 4; s++) { const q = [lerp(last[0], pt[0], s / 4), lerp(last[1], pt[1], s / 4)], mid = [lerp(last[0], pt[0], (s - .5) / 4) + t[0] * len * .022, lerp(last[1], pt[1], (s - .5) / 4) + t[1] * len * .022]; c.quadraticCurveTo(...mid, ...q); } last = pt; }
-        c.closePath(); c.fill();
-        c.save(); c.clip();
-        // 飛羽的橫斑和羽軸
-        c.lineCap = 'round';
-        for (let b = 0; b < 5; b++) { c.strokeStyle = 'rgba(40,34,30,.22)'; c.lineWidth = len * .012; c.beginPath(); for (let k = 0; k <= 12; k++) { const q = P(S, u, t, len * k * .065, len * (.17 + b * .045)); k ? c.lineTo(...q) : c.moveTo(...q); } c.stroke(); }
-        c.strokeStyle = 'rgba(235,220,190,.18)'; c.lineWidth = len * .005;
-        for (let k = 0; k < 16; k++) { const a0 = P(S, u, t, len * (.03 + k * .045), len * .12), a1 = P(S, u, t, len * (.01 + k * .045), len * .36); c.beginPath(); c.moveTo(...a0); c.lineTo(...a1); c.stroke(); }
-        // 覆羽的斑點
-        for (let k = 0; k < 30; k++) { const q = P(S, u, t, len * ((k * 37 % 30) / 30) * .6, len * (.02 + (k * 13 % 10) / 10 * .1)); c.fillStyle = 'rgba(90,64,40,.35)'; c.beginPath(); c.ellipse(...q, len * .012, len * .006, a, 0, 7); c.fill(); }
-        c.restore();
+        const lift = -.32 - f * .42, arm = [side * .12 * B, -.1 * B], span = 1.25 * B;
+        const dir = [side * Math.cos(lift), Math.sin(lift)], wrist = [arm[0] + dir[0] * span * .5, arm[1] + dir[1] * span * .5];
+        // 次級飛羽：沿著手臂往下垂
+        for (let i = 0; i < 12; i++) { const k = i / 11, x = lerp(arm[0], wrist[0], k), y = lerp(arm[1], wrist[1], k); stroke(x, y, Math.PI / 2 + side * (-.15 - k * .35) - f * .1, (.42 - k * .06) * B, .09 * B, 30 + (i % 3) * 18); }
+        // 初級飛羽：從手腕往外散開的長墨筆
+        for (let i = 0; i < 8; i++) { const k = i / 7, a = Math.atan2(dir[1], dir[0]) + side * (k * .95 - .05); stroke(wrist[0], wrist[1], a, (.78 - k * .1) * span * .7, .085 * B, 20 + (i % 2) * 14); }
+        // 前緣的淡色覆羽，和幾筆灰色小羽
+        for (let i = 0; i < 10; i++) { const k = i / 9, x = lerp(arm[0], wrist[0], k), y = lerp(arm[1], wrist[1], k) + .02 * B; stroke(x, y, Math.PI / 2 + side * (-.3 - k * .3), .17 * B, .08 * B, 210 + (i % 3) * 12, .85); }
+        for (let i = 0; i < 10; i++) { const k = i / 9, x = lerp(arm[0], wrist[0], k), y = lerp(arm[1], wrist[1], k) + .09 * B; stroke(x, y, Math.PI / 2 + side * (-.2 - k * .3), .13 * B, .07 * B, 110 + (i % 3) * 25, .8); }
     };
-    // 尾巴：扇形，從下面看有橫斑
-    const tail = c.createLinearGradient(-.3 * B, 0, -.8 * B, 0); tail.addColorStop(0, rgba(150, 128, 100)); tail.addColorStop(.8, rgba(96, 84, 74)); tail.addColorStop(1, rgba(40, 34, 30));
-    c.fillStyle = tail; c.beginPath(); c.moveTo(-.28 * B, -.06 * B); c.lineTo(-.72 * B, -.18 * B); c.quadraticCurveTo(-.8 * B, 0, -.72 * B, .18 * B); c.lineTo(-.28 * B, .06 * B); c.closePath(); c.fill();
-    c.strokeStyle = 'rgba(40,34,30,.25)'; c.lineWidth = .02 * B; for (const x of [-.45, -.56, -.66]) { c.beginPath(); c.moveTo(x * B, -.13 * B * (x / -.6)); c.quadraticCurveTo((x - .02) * B, 0, x * B, .13 * B * (x / -.6)); c.stroke(); }
+    // 尾巴
+    for (let i = 0; i < 7; i++) stroke((i - 3) * .03 * B, .2 * B, Math.PI / 2 + (i - 3) * .12, .32 * B, .08 * B, 40 + (i % 2) * 20);
     wing(-1); wing(1);
-    // 身體：從下面看是淺褐色帶縱紋的胸腹
-    const body = c.createLinearGradient(-.3 * B, 0, .45 * B, 0); body.addColorStop(0, rgba(150, 120, 86)); body.addColorStop(.6, rgba(190, 156, 110)); body.addColorStop(1, rgba(150, 112, 70));
-    c.fillStyle = body; c.beginPath(); c.ellipse(.06 * B, 0, .38 * B, .13 * B, 0, 0, 7); c.fill();
-    c.strokeStyle = 'rgba(80,56,36,.4)'; c.lineWidth = .012 * B; for (let i = 0; i < 10; i++) { const x = -.22 * B + i * .05 * B, y = (i % 3 - 1) * .04 * B; c.beginPath(); c.moveTo(x, y); c.lineTo(x + .03 * B, y); c.stroke(); }
-    c.fillStyle = rgba(204, 172, 80); c.beginPath(); c.ellipse(-.2 * B, .03 * B, .05 * B, .022 * B, 0, 0, 7); c.ellipse(-.2 * B, -.03 * B, .05 * B, .022 * B, 0, 0, 7); c.fill();
-    // 頭：往前伸，金褐色，帶鉤的嘴
-    const head = c.createLinearGradient(.36 * B, 0, .6 * B, 0); head.addColorStop(0, rgba(170, 128, 76)); head.addColorStop(1, rgba(120, 88, 56));
-    c.fillStyle = head; c.beginPath(); c.ellipse(.5 * B, 0, .12 * B, .075 * B, 0, 0, 7); c.fill();
-    c.fillStyle = rgba(206, 172, 80); c.beginPath(); c.moveTo(.6 * B, -.035 * B); c.quadraticCurveTo(.7 * B, -.03 * B, .73 * B, 0); c.quadraticCurveTo(.7 * B, .03 * B, .6 * B, .035 * B); c.fill();
-    c.fillStyle = rgba(40, 36, 32); c.beginPath(); c.moveTo(.69 * B, -.015 * B); c.quadraticCurveTo(.75 * B, 0, .69 * B, .015 * B); c.fill();
+    // 身體：胸口淺、兩側深
+    for (let i = 0; i < 14; i++) { const x = (rnd() - .5) * .2 * B, y = -.15 * B + rnd() * .35 * B; stroke(x, y, Math.PI / 2 + (rnd() - .5) * .4, .14 * B, .09 * B, Math.abs(x) > .06 * B ? 60 : 200 + rnd() * 30, .85); }
+    // 腳和爪
+    for (const s of [-1, 1]) {
+        c.strokeStyle = rgba(200, 160, 60); c.lineWidth = .04 * B; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * .05 * B, .14 * B); c.lineTo(s * .07 * B, .26 * B); c.stroke();
+        c.strokeStyle = rgba(30, 28, 26); c.lineWidth = .018 * B; for (const a of [-.6, 0, .6]) { c.beginPath(); c.moveTo(s * .07 * B, .26 * B); c.quadraticCurveTo(s * .07 * B + Math.sin(a) * .06 * B, .3 * B, s * .07 * B + Math.sin(a) * .07 * B, .33 * B); c.stroke(); }
+    }
+    // 頭：白色帶灰的頭、金色眼睛、帶鉤的嘴
+    c.fillStyle = rgba(236, 234, 226); c.beginPath(); c.ellipse(0, -.27 * B, .09 * B, .1 * B, 0, 0, 7); c.fill();
+    c.strokeStyle = rgba(40, 40, 44, .8); c.lineWidth = .02 * B; c.beginPath(); c.moveTo(-.08 * B, -.3 * B); c.quadraticCurveTo(-.03 * B, -.29 * B, .0, -.27 * B); c.moveTo(.08 * B, -.3 * B); c.quadraticCurveTo(.03 * B, -.29 * B, .0, -.27 * B); c.stroke();
+    for (const s of [-1, 1]) { c.fillStyle = rgba(220, 160, 40); c.beginPath(); c.arc(s * .045 * B, -.29 * B, .016 * B, 0, 7); c.fill(); c.fillStyle = rgba(10, 10, 10); c.beginPath(); c.arc(s * .045 * B, -.29 * B, .007 * B, 0, 7); c.fill(); }
+    c.fillStyle = rgba(60, 64, 72); c.beginPath(); c.moveTo(-.025 * B, -.25 * B); c.quadraticCurveTo(0, -.24 * B, .025 * B, -.25 * B); c.quadraticCurveTo(.012 * B, -.19 * B, 0, -.18 * B); c.quadraticCurveTo(-.012 * B, -.19 * B, -.025 * B, -.25 * B); c.fill();
 }
 
 // 一次出場約 25 秒，時間表寫在 frameAt 裡
@@ -520,7 +519,7 @@ export function createBeast() {
         const swim = ease(clamp01((t - 1.5) / 8.5)), turn = clamp01((t - 10) / 2), morph = ease(clamp01((t - 12) / 3.5)), fly = clamp01((t - 15.5) / 9.5);
         const flipX = Math.cos(Math.PI * ease(turn)), back = -dir;
         let x = X(lerp(-.35, .5, swim)), y = .46 + Math.sin(t * .9) * .02, tilt = Math.sin(t * .9 + 1) * .04, scale = 1;
-        if (fly > 0) { const e = fly ** 1.4; x = X(lerp(.5, 1.45, fly), back); y = lerp(.48, 1.25, e); tilt = -.25 * Math.min(1, fly * 3); scale = lerp(1, .6, fly); }
+        if (fly > 0) { const e = fly ** 1.4; x = X(lerp(.5, 1.35, fly), back); y = lerp(.48, 1.3, e); tilt = .12 * Math.min(1, fly * 3); scale = lerp(1, .55, fly); }
         c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
         c.setTransform(dir * flipX * scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
         // 轉身時身體往畫面裡彎，看起來是在水裡掉頭
@@ -529,7 +528,7 @@ export function createBeast() {
         // 先用力拍幾下往上爬，中間張開翅膀滑翔一段，再拍著飛走
         const glide = ease(clamp01((fly - .35) / .1)) * ease(clamp01((.65 - fly) / .1)), flap = lerp(Math.sin((t - 15.5) * 2.6), -.2, glide);
         if (morph < 1) { c.globalAlpha = 1 - morph; drawKun(c, .9 * BEAST.k, t, morph); }
-        if (morph > 0) { c.globalAlpha = morph; c.save(); c.scale(lerp(.5, 1, morph), lerp(.5, 1, morph)); drawPeng(c, .3 * BEAST.k, morph < 1 ? Math.sin(t * 3) : flap); c.restore(); }
+        if (morph > 0) { c.globalAlpha = morph; c.save(); c.scale(lerp(.5, 1, morph), lerp(.5, 1, morph)); drawPeng(c, .32 * BEAST.k, morph < 1 ? Math.sin(t * 3) : flap); c.restore(); }
         // 化身那一刻：一團亮亮的雲氣包住牠
         const puff = Math.sin(Math.PI * clamp01((t - 11.5) / 5));
         if (puff > 0) {
