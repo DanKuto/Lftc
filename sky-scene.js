@@ -72,7 +72,7 @@ float moonface(vec2 m) {
 }
 
 vec3 land(vec3 base, vec2 p, float h, float i, vec3 haze, vec3 light) {
-    vec2 q = vec2(p.x * (5. + i * 2.) + (h - p.y) * 3.2, (h - p.y) * (6. + i * 3.) + i * 9.), e = vec2(key.x > p.x ? .07 : -.07, -.06);
+    vec2 q = vec2(p.x * (5. + i * 2.) + (h - p.y) * 3.2, (h - p.y) * (6. + i * 3.) + i * 9.), e = vec2(clamp((key.x - p.x) * 5., -1., 1.) * .07, -.06); // 光從哪邊來就往哪邊取樣；用連續的值，太陽正下方的山才不會出現一條直線
     float relief = clamp((ridged(q + seed) - ridged(q + seed + e)) * (2.3 + i * .5) + .5, 0., 1.3);
     float leaf = i > 1.5 ? .62 + .75 * fbm(p * vec2(95., 120.)) : .85 + .3 * fbm(p * 40.);
     vec3 c = base * leaf * mix(vec3(.56, .62, .72), light * .96, relief * mix(1., .45, gloom) * mix(1., .4, night));
@@ -410,7 +410,7 @@ function mountCritters(canvas) {
             const { kind, dir } = animal, u = kind.size * H, t = (now - animal.born) / 1000, travelled = kind.speed * H * t, margin = u * (animal.name === 'birds' ? 20 : 2);
             const x = dir > 0 ? -margin + travelled : W + margin - travelled;
             if (travelled > W + margin * 2) { animal = null; return; }
-            const light = (scene.paper[0] + scene.paper[1] + scene.paper[2]) / 3 > .5, ink = light || kind.flies ? 'rgba(42,38,35,.88)' : 'rgba(222,214,200,.8)';
+            const light = (scene.paper[0] + scene.paper[1] + scene.paper[2]) / 3 > .5, ink = light || kind.flies ? '#3a3530' : '#cfc7b9';
             c.save(); c.translate(x, (1 - animal.y) * H); c.scale(dir, 1);
             c.fillStyle = c.strokeStyle = kind.white ? 'rgba(70,68,64,.45)' : ink; c.lineCap = c.lineJoin = 'round';
             const step = travelled / (u * .9) * Math.PI;
