@@ -372,7 +372,7 @@ const FRAME = 1000 / 30;
 
 // ── 偶爾經過的巨大怪獸（原創造型：岩石甲殼、頭上一對彎角、身上有熔岩裂紋）──
 // 牠畫在一張小畫布上，R 是明暗、G 是發光的地方，交給 shader 放到前山後面；只有牠出現時才更新這張圖
-const BEAST = { k: 400, w: .9, h: .74, height: .58, feet: .215, speed: .045, stride: .17 };
+const BEAST = { k: 400, w: 1, h: .7, height: .52, feet: .215, speed: .045, stride: .2 };
 const ease = x => x * x * (3 - 2 * x), clamp01 = x => Math.min(1, Math.max(0, x)), lerp = (a, b, t) => a + (b - a) * t;
 
 // 一次出場的行程：走、（偶爾吼叫）、走到中間、蓄力、噴光束、收、走出去
@@ -381,7 +381,7 @@ function plan(aspect, dir, roar) {
     const walk = to => { const from = steps.length ? steps.at(-1).to : 0; steps.push({ kind: 'walk', from, to, dur: (to - from) / BEAST.speed }); };
     const stay = (kind, dur) => steps.push({ kind, dur, from: steps.at(-1).to, to: steps.at(-1).to });
     if (roar === 'early') { walk(middle * .45); stay('roar', 2.8); }
-    walk(middle); stay('charge', 3.2); stay('beam', 3.6); stay('recover', 1.3);
+    walk(middle); stay('charge', 4.2); stay('beam', 3.6); stay('recover', 1.3);
     if (roar === 'late') { walk(middle + (span - middle) * .5); stay('roar', 2.8); }
     walk(span);
     return { steps, span, dir, left: 1.576 - aspect - .45, total: steps.reduce((s, x) => s + x.dur, 0) };
@@ -392,75 +392,75 @@ function pose(trip, t) {
     let at = 0;
     for (const step of trip.steps) {
         if (t < at + step.dur || step === trip.steps.at(-1)) {
-            const u = clamp01((t - at) / step.dur), d = lerp(step.from, step.to, u), p = { kind: step.kind, u, d, walk: d / BEAST.stride * Math.PI, lean: 0, head: 0, mouth: 0, glow: .25, arms: 0, beam: 0, shake: 0 };
-            if (step.kind === 'roar') { const r = Math.sin(Math.PI * Math.min(1, u * 1.15)); Object.assign(p, { head: -.55 * r, mouth: r, arms: r, lean: -.06 * r, glow: .25 + .35 * r, shake: r * .004 * Math.sin(t * 70) }); }
-            if (step.kind === 'charge') { const c = ease(u); Object.assign(p, { lean: -.14 * c, head: .2 * c, arms: -.6 * c, glow: .25 + .75 * c * (.85 + .15 * Math.sin(t * 30)), shake: c * .0015 * Math.sin(t * 55) }); }
-            if (step.kind === 'beam') { const b = clamp01(u * 8) * clamp01((1 - u) * 6); Object.assign(p, { lean: .05, head: -.14, mouth: .8, arms: -.6, glow: 1, beam: b, shake: b * .002 * Math.sin(t * 90) }); }
-            if (step.kind === 'recover') Object.assign(p, { lean: .05 * (1 - u), head: -.14 * (1 - u), mouth: .8 * (1 - u), arms: -.6 * (1 - u), glow: lerp(1, .25, u) });
+            const u = clamp01((t - at) / step.dur), d = lerp(step.from, step.to, u), p = { kind: step.kind, u, d, walk: d / BEAST.stride * Math.PI, lean: 0, crouch: 0, head: 0, mouth: 0, glow: .25, charge: 0, beam: 0, shake: 0 };
+            if (step.kind === 'roar') { const r = Math.sin(Math.PI * Math.min(1, u * 1.15)); Object.assign(p, { head: -.6 * r, mouth: r, lean: -.16 * r, glow: .25 + .35 * r, shake: r * .004 * Math.sin(t * 70) }); }
+            // 蓄力分兩段：先蹲低、頭往後仰，再讓喉嚨、胸口、角和裂紋一閃一閃越來越亮、身體發抖
+            if (step.kind === 'charge') { const crouch = ease(clamp01(u / .35)), c = ease(clamp01((u - .2) / .8)), flicker = .8 + .2 * Math.sin(t * (20 + 30 * c)); Object.assign(p, { crouch: .07 * crouch, lean: -.1 * crouch, head: -.35 * crouch, mouth: .15 * c, glow: .25 + .75 * c * flicker, charge: c * flicker, shake: c * c * .0025 * Math.sin(t * 60) }); }
+            if (step.kind === 'beam') { const b = clamp01(u * 8) * clamp01((1 - u) * 6), snap = ease(clamp01(u * 6)); Object.assign(p, { crouch: .07 * (1 - snap * .6), lean: lerp(-.1, .04, snap), head: lerp(-.35, -.08, snap), mouth: .85, glow: 1, charge: 1, beam: b, shake: b * .002 * Math.sin(t * 90) }); }
+            if (step.kind === 'recover') Object.assign(p, { crouch: .028 * (1 - u), lean: .04 * (1 - u), head: -.08 * (1 - u), mouth: .85 * (1 - u), glow: lerp(1, .25, u), charge: 1 - u });
             return p;
         }
         at += step.dur;
     }
 }
 
-// 畫一格：面向右，腳在 (0, 0)，往上是負的；u 是身高（像素）
-function drawBeast(c, u, p) {
-    const tone = (v, g = 0) => `rgb(${v * 255 | 0},${g * 255 | 0},0)`, glow = g => tone(.3, Math.min(1, g * p.glow));
+// 畫一格：面向右，腳在 (0, 0)，往上是負的；u 是身高（像素）。回傳嘴巴在畫布上的位置
+// 造型：前傾、用後腿走、拖著長尾巴的岩石恐龍；頭上一對往前彎的角，身側有熔岩裂紋。背上沒有背板，蓄力時亮的是喉嚨、胸口和角
+function drawBeast(c, u, p, t) {
+    const tone = (v, g = 0) => `rgb(${v * 255 | 0},${Math.min(1, g) * 255 | 0},0)`, glow = g => tone(.3, g * p.glow);
     const line = (pts, w, color) => { c.strokeStyle = color; c.lineWidth = w * u; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x * u, y * u)); c.stroke(); };
     const shape = (pts, color) => { c.fillStyle = color; c.beginPath(); pts.forEach(([x, y]) => c.lineTo(x * u, y * u)); c.closePath(); c.fill(); };
-    const blob = (x, y, rx, ry, color, a = 0) => { c.fillStyle = color; c.beginPath(); c.ellipse(x * u, y * u, rx * u, ry * u, a, 0, Math.PI * 2); c.fill(); };
-    const walking = p.kind === 'walk';
+    const blob = (x, y, rx, ry, color) => { c.fillStyle = color; c.beginPath(); c.ellipse(x * u, y * u, rx * u, ry * u, 0, 0, Math.PI * 2); c.fill(); };
+    const walking = p.kind === 'walk', sway = Math.sin(t * 1.3) * .03 + (walking ? Math.sin(p.walk) * .025 : 0), hipY = -.5 + p.crouch;
     c.lineCap = c.lineJoin = 'round';
-    // 粗短的後腿，腳掌像石塊
+    // 後腿：粗大腿、反折的小腿、三趾的腳；蹲低時膝蓋彎更多
     const leg = (x, phase, v) => {
-        const swing = walking ? Math.sin(phase) : 0, lift = walking ? Math.max(0, Math.cos(phase)) * .045 : 0, foot = [x + swing * .12, -lift];
-        line([[x, -.38], [x + .08 + swing * .05, -.2 - lift * .5], foot], .17, tone(v));
-        shape([[foot[0] - .08, foot[1]], [foot[0] - .06, foot[1] - .06], [foot[0] + .1, foot[1] - .05], [foot[0] + .14, foot[1]]], tone(v * .9));
-    };
-    // 很長的手臂，走路時指節幾乎碰地（像大猩猩），吼叫時舉起、蓄力時往後收
-    const arm = (side, v) => {
-        const swing = walking ? Math.sin(p.walk + (side ? 0 : Math.PI)) * .08 : 0, up = Math.max(0, p.arms), back = Math.max(0, -p.arms);
-        const elbow = [.28 + swing * .4 - back * .12, -.6 - up * .14], hand = [lerp(.32 + swing, .4, up) - back * .26, lerp(-.3, -.86, up) - back * .14];
-        line([[.12, -.82], elbow], .14, tone(v)); line([elbow, hand], .17, tone(v));
-        shape([[hand[0] - .07, hand[1] - .02], [hand[0] + .02, hand[1] - .07], [hand[0] + .09, hand[1] + .01], [hand[0] + .03, hand[1] + .08], [hand[0] - .05, hand[1] + .06]], tone(v * 1.1));
-        for (const k of [-1, 0, 1]) line([[hand[0] + .05, hand[1] + .04 + k * .025], [hand[0] + .1, hand[1] + .1 + k * .02]], .024, tone(v * .7));
-        if (side) line([[.15, -.78], [elbow[0] - .02, elbow[1]], [(elbow[0] + hand[0]) / 2 + .01, (elbow[1] + hand[1]) / 2]], .018, glow(.9));
+        const swing = walking ? Math.sin(phase) : 0, lift = walking ? Math.max(0, Math.cos(phase)) * .05 : 0, foot = [x + .04 + swing * .13, -lift];
+        const knee = [x + .1 + swing * .06 + p.crouch * .8, hipY + .2 + p.crouch * .3 - lift * .3], ankle = [x - .02 + swing * .1, -.1 - lift];
+        line([[x, hipY], knee], .2, tone(v)); line([knee, ankle], .11, tone(v)); line([ankle, foot], .08, tone(v));
+        for (const k of [-1, 0, 1]) line([foot, [foot[0] + .09, foot[1] + .005 + k * .012]], .03, tone(v * .85));
+        if (v > .4) line([[x + .02, hipY + .04], [knee[0] - .02, knee[1] - .04]], .014, glow(.7));
     };
     c.save(); c.translate(p.shake * u * 8, 0);
-    leg(-.1, p.walk + Math.PI, .24); arm(false, .22);
-    c.save(); c.translate(0, -.38 * u - (walking ? Math.abs(Math.sin(p.walk)) * .015 * u : 0)); c.rotate(p.lean); c.translate(0, .38 * u);
-    // 身體：前面肩膀厚、腰比較細的岩石軀幹，表面是一塊塊的岩片
-    c.fillStyle = tone(.42); c.beginPath(); c.moveTo(-.16 * u, -.34 * u);
-    c.bezierCurveTo(-.27 * u, -.48 * u, -.29 * u, -.72 * u, -.2 * u, -.86 * u); c.bezierCurveTo(-.12 * u, -.97 * u, .1 * u, -1.01 * u, .22 * u, -.92 * u);
-    c.bezierCurveTo(.31 * u, -.84 * u, .29 * u, -.68 * u, .21 * u, -.6 * u); c.bezierCurveTo(.15 * u, -.52 * u, .14 * u, -.42 * u, .1 * u, -.34 * u); c.closePath(); c.fill();
-    shape([[-.19, -.84], [-.05, -.96], [.12, -.97], [.06, -.86], [-.08, -.8]], tone(.58));
-    shape([[.12, -.97], [.24, -.9], [.25, -.78], [.14, -.8], [.06, -.86]], tone(.52));
-    shape([[-.26, -.66], [-.2, -.82], [-.1, -.78], [-.14, -.64]], tone(.5));
-    shape([[-.2, -.4], [-.24, -.55], [-.12, -.52], [-.08, -.4]], tone(.34)); shape([[.04, -.36], [.12, -.48], [.18, -.58], [.06, -.5]], tone(.32));
-    line([[-.08, -.8], [-.14, -.64], [-.12, -.52], [-.08, -.4]], .012, tone(.26)); line([[.06, -.86], [.14, -.8], [.18, -.62]], .012, tone(.26));
-    line([[-.04, -.42], [.02, -.53], [-.03, -.63], [.06, -.74], [.02, -.86]], .024, glow(1));
-    line([[-.22, -.62], [-.15, -.68], [-.18, -.76]], .018, glow(.8)); line([[.08, -.44], [.13, -.55]], .016, glow(.7));
-    // 頭：方方的，壓低在肩膀前面，一對往前彎的粗角
-    c.save(); c.translate(.24 * u, -.84 * u); c.rotate(p.head);
+    leg(-.1, p.walk + Math.PI, .26);
+    c.save(); c.translate(0, (hipY + (walking ? -Math.abs(Math.sin(p.walk)) * .012 : 0)) * u); c.rotate(p.lean);
+    // 身體和尾巴（原點在屁股）
+    c.fillStyle = tone(.42); c.beginPath();
+    c.moveTo(-.82 * u, (.12 + sway) * u); c.quadraticCurveTo(-.45 * u, (-.06 + sway * .4) * u, -.12 * u, -.2 * u);
+    c.quadraticCurveTo(.1 * u, -.26 * u, .3 * u, -.24 * u); c.lineTo(.38 * u, -.3 * u); c.lineTo(.44 * u, -.14 * u);
+    c.quadraticCurveTo(.38 * u, -.02 * u, .3 * u, .02 * u); c.quadraticCurveTo(.1 * u, .1 * u, -.12 * u, .08 * u);
+    c.quadraticCurveTo(-.45 * u, (.08 + sway * .4) * u, -.82 * u, (.14 + sway) * u); c.closePath(); c.fill();
+    shape([[-.1, -.19], [.12, -.25], [.26, -.22], [.16, -.12], [-.04, -.1]], tone(.56));
+    shape([[-.42, -.06 + sway * .4], [-.16, -.17], [-.08, -.08], [-.36, .0 + sway * .4]], tone(.5));
+    shape([[-.05, .07], [.2, .02], [.3, .02], [.1, .1]], tone(.3)); shape([[-.6, .08 + sway * .7], [-.3, .04 + sway * .4], [-.25, .08 + sway * .4], [-.6, .12 + sway * .7]], tone(.33));
+    line([[-.5, .02 + sway * .6], [-.36, -.03 + sway * .4], [-.26, .03 + sway * .3], [-.12, -.06]], .02, glow(.8));
+    line([[-.02, -.06], [.08, -.15], [.14, -.06], [.24, -.12]], .022, glow(1));
+    // 喉嚨和胸口：蓄力時越來越亮
+    if (p.charge > .02) { c.globalAlpha = Math.min(1, p.charge * 1.5); c.save(); c.rotate(-.5); blob(.34 * Math.cos(.5) - .08 * Math.sin(.5) + .02, .34 * Math.sin(.5) - .08 * Math.cos(.5) - .03, .09, .035, tone(.42, p.charge)); c.restore(); blob(.2, -.03, .06, .035, tone(.4, p.charge * .8)); c.globalAlpha = 1; }
+    // 小前肢
+    line([[.26, -.02], [.34, .06], [.38, .04]], .045, tone(.5)); for (const k of [0, 1]) line([[.38, .04], [.42, .06 + k * .02]], .015, tone(.4));
+    // 頭：從脖子往前伸，壓低；蓄力時往後仰，噴的時候往前
+    c.save(); c.translate(.4 * u, -.24 * u); c.rotate(p.head);
     for (const [dx, v] of [[.03, .56], [0, .74]]) {
-        c.fillStyle = tone(v); c.beginPath(); c.moveTo((.02 + dx) * u, -.06 * u);
-        c.bezierCurveTo((.0 + dx) * u, -.2 * u, (.12 + dx) * u, -.27 * u, (.24 + dx) * u, -.22 * u);
-        c.bezierCurveTo((.14 + dx) * u, -.21 * u, (.1 + dx) * u, -.13 * u, (.12 + dx) * u, -.06 * u); c.fill();
+        c.fillStyle = tone(v, p.charge * .7); c.beginPath(); c.moveTo((.06 + dx) * u, -.08 * u);
+        c.bezierCurveTo((.04 + dx) * u, -.21 * u, (.16 + dx) * u, -.27 * u, (.27 + dx) * u, -.22 * u);
+        c.bezierCurveTo((.18 + dx) * u, -.2 * u, (.14 + dx) * u, -.14 * u, (.15 + dx) * u, -.08 * u); c.fill();
     }
-    c.fillStyle = tone(.85, Math.min(1, p.glow * 1.2)); c.beginPath(); c.moveTo(.04 * u, .01 * u); c.lineTo(.29 * u, .01 * u); c.lineTo(.04 * u, (.03 + p.mouth * .13) * u); c.fill();
-    c.save(); c.translate(.02 * u, .03 * u); c.rotate(p.mouth * .45);
-    shape([[-.03, -.015], [.26, -.01], [.25, .04], [.1, .07], [-.03, .07]], tone(.38));
-    for (let i = 0; i < 4; i++) line([[(.09 + i * .045), -.01], [(.1 + i * .045), -.035]], .014, tone(.88));
+    c.fillStyle = tone(.85, Math.min(1, p.glow * 1.1 + p.charge * .5)); c.beginPath(); c.moveTo(.05 * u, 0); c.lineTo(.3 * u, 0); c.lineTo(.05 * u, (.02 + p.mouth * .13) * u); c.fill();
+    c.save(); c.translate(.04 * u, .02 * u); c.rotate(p.mouth * .45);
+    shape([[-.04, -.015], [.25, -.01], [.24, .035], [.1, .06], [-.04, .06]], tone(.38));
+    for (let i = 0; i < 4; i++) line([[(.09 + i * .042), -.01], [(.1 + i * .042), -.032]], .013, tone(.88));
     c.restore();
-    shape([[-.04, -.07], [.08, -.1], [.24, -.08], [.31, -.03], [.3, .02], [.02, .03]], tone(.5));
-    shape([[.06, -.1], [.2, -.085], [.17, -.055], [.06, -.06]], tone(.64));
-    for (let i = 0; i < 4; i++) line([[(.1 + i * .045), .015], [(.11 + i * .045), .04]], .014, tone(.88));
-    line([[.15, -.045], [.2, -.05]], .022, glow(1.4));
+    shape([[-.02, -.08], [.12, -.11], [.26, -.08], [.33, -.03], [.32, .01], [.04, .02], [-.04, -.03]], tone(.5));
+    shape([[.1, -.11], [.23, -.09], [.2, -.06], [.1, -.065]], tone(.64));
+    for (let i = 0; i < 4; i++) line([[(.12 + i * .042), .005], [(.13 + i * .042), .03]], .013, tone(.88));
+    line([[.17, -.05], [.22, -.055]], .022, glow(1.4));
+    const m = c.getTransform(), mouth = [m.a * .33 * u + m.c * .02 * u + m.e, m.b * .33 * u + m.d * .02 * u + m.f];
     c.restore();
-    arm(true, .5);
     c.restore();
-    leg(.06, p.walk, .48);
+    leg(.04, p.walk, .48);
     c.restore();
+    return mouth;
 }
 
 export function createBeast() {
@@ -471,12 +471,9 @@ export function createBeast() {
         const p = pose(trip, t), mid = trip.dir > 0 ? trip.left + p.d : trip.left + trip.span - p.d;
         const u = BEAST.height * BEAST.k, ox = canvas.width / 2, oy = canvas.height - .02 * BEAST.k;
         c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, canvas.width, canvas.height);
-        c.setTransform(trip.dir, 0, 0, 1, ox, oy); drawBeast(c, u, p);
-        // 嘴巴在畫面上的位置（跟著身體傾斜和抬頭算）
-        const lean = p.lean, hx = .24, hy = -.84 + .38, mouthLocal = [.3 * Math.cos(p.head) - .02 * Math.sin(p.head), .3 * Math.sin(p.head) + .02 * Math.cos(p.head)];
-        const neck = [hx * Math.cos(lean) - hy * Math.sin(lean), hx * Math.sin(lean) + hy * Math.cos(lean) - .38];
-        const mouth = [neck[0] + mouthLocal[0] * Math.cos(lean) - mouthLocal[1] * Math.sin(lean), neck[1] + mouthLocal[0] * Math.sin(lean) + mouthLocal[1] * Math.cos(lean)];
-        const mx = mid + trip.dir * mouth[0] * BEAST.height, my = BEAST.feet - mouth[1] * BEAST.height;
+        c.setTransform(trip.dir, 0, 0, 1, ox, oy); const [cx, cy] = drawBeast(c, u, p, t);
+        // 嘴巴在畫布上的位置換回畫面座標
+        const mx = mid - BEAST.w / 2 + cx / BEAST.k, my = BEAST.feet - .02 + (canvas.height - cy) / BEAST.k;
         return { canvas, pose: p, rect: [mid - BEAST.w / 2, BEAST.feet - .02, BEAST.w, BEAST.h], beam: [mx, my, trip.dir, p.beam] };
     };
     return { frameAt, plan: (aspect, dir = Math.random() < .5 ? 1 : -1, roar = Math.random() < .35 ? null : Math.random() < .5 ? 'early' : 'late') => plan(aspect, dir, roar) };
