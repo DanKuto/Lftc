@@ -40,7 +40,9 @@ function locateBody(date, { ra, dec }, { lat, lon }, rising) {
     const p = lat * RAD, ha = ((((18.697374558 + 24.06570982441908 * daysSinceJ2000(date)) * 15 + lon - ra / RAD + 180) % 360) + 360) % 360 - 180;
     const elevation = Math.asin(Math.sin(p) * Math.sin(dec) + Math.cos(p) * Math.cos(dec) * Math.cos(ha * RAD)) / RAD;
     const half = Math.acos(clamp((Math.sin(rising * RAD) - Math.sin(p) * Math.sin(dec)) / (Math.cos(p) * Math.cos(dec)), -1, 1)) / RAD;
-    return { ha, elevation, isUp: Math.abs(ha) < half, path: (clamp(ha / half, -1, 1) + 1) / 2 };
+    // 方位角從北方起算、往東增加（東 90、南 180、西 270）
+    const h = ha * RAD, azimuth = ((Math.atan2(Math.sin(h), Math.cos(h) * Math.sin(p) - Math.tan(dec) * Math.cos(p)) / RAD + 180) % 360 + 360) % 360;
+    return { ha, elevation, azimuth, isUp: Math.abs(ha) < half, path: (clamp(ha / half, -1, 1) + 1) / 2 };
 }
 
 export const sunAt = (date, place = TAIWAN) => locateBody(date, equatorial(solarLongitude(date), 0), place, -.833);
@@ -78,7 +80,17 @@ function colors(elevation, month, kind) {
 
 const unit = hex => rgb(hex).map(v => v / 255);
 const SUN_RADIUS = .1, MOON_RADIUS = .088;
-const spot = ({ path, elevation, isUp }, radius) => [.98 + path * .46, isUp ? clamp((elevation + .833) / 90) ** .45 : 0, radius];
+// 畫面是面向南方看：左邊是東、中間是南、右邊是西。
+// across：0 是畫面最左、1 是最右，依方位角排，所以東邊升起、往西邊落下；
+// 快到頭頂時（只有月亮或台灣南部夏天的太陽會越過頭頂往北）往南偏一點，免得從一邊跳到另一邊。
+export function across({ azimuth, elevation }) {
+    const a = azimuth * RAD, flat = Math.cos(elevation * RAD), lean = .15 * clamp((elevation - 50) / 30);
+    const fromSouth = Math.atan2(Math.sin(a) * flat, -Math.cos(a) * flat + lean) / RAD;
+    return clamp(.5 - fromSouth / 135 * .45);
+}
+// rise：0 是剛升出地平線（躲在山後）、1 是畫面能放的最高點；冬天正午約 0.7，在天空上半部
+export const rise = elevation => clamp((elevation + .833) / 75) ** .6;
+const spot = (body, radius) => [across(body), body.isUp ? rise(body.elevation) : 0, radius];
 
 export function skyState({ date, paper = [248, 244, 236], place = TAIWAN, kind: name = 'clear', wind = 8 }) {
     const month = date.getMonth(), kind = KINDS[name], sun = sunAt(date, place), moon = moonAt(date, place), c = colors(sun.elevation, month, kind);

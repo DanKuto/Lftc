@@ -13,11 +13,13 @@ float ridgeLine(float x, float i) {
 
 const VERTEX = `#version 300 es
 precision highp float;
-in vec2 a; uniform vec3 sunSpot, moonSpot; flat out vec2 sun, moon;
+in vec2 a; uniform vec3 sunSpot, moonSpot; uniform vec2 res; flat out vec2 sun, moon;
 ${TERRAIN}
+// s.x：畫面左（東）到右（西）的 0–1；s.y：剛升起 0 到最高 1，剛升起時躲在山稜後面
 vec2 place(vec3 s) {
-    float hidden = min(ridgeLine(s.x, 0.), min(ridgeLine(s.x - s.z, 0.), ridgeLine(s.x + s.z, 0.))) - s.z * 1.1;
-    return vec2(s.x, mix(hidden, .66, s.y));
+    float aspect = res.x / res.y, x = 1.576 - aspect + s.x * aspect;
+    float hidden = min(ridgeLine(x, 0.), min(ridgeLine(x - s.z, 0.), ridgeLine(x + s.z, 0.))) - s.z * 1.1;
+    return vec2(x, mix(hidden, .86, s.y));
 }
 void main() { gl_Position = vec4(a, 0., 1.); sun = place(sunSpot); moon = place(moonSpot); }`;
 
@@ -31,12 +33,13 @@ uniform vec2 moonNorth;
 uniform float time, sunUp, moonUp, night, elevation, clear, cover, gloom, rain, snow, fog, storm, wind;
 vec2 key;
 uniform vec3 top, bottom, sunColor, back, middle, front;
-uniform sampler2D site, lights;
+uniform sampler2D site, lights, grass;
 
 ${TERRAIN}
 float cloudField(vec2 p) {
-    vec2 q = vec2(p.x * 1.5 - time * .008, p.y * 2.9);
-    q += .3 * vec2(fbm(q * 1.2 + seed), fbm(q * 1.2 + 9. + time * .006));
+    // 雲順著風往右飄，風越大飄越快，形狀也慢慢變
+    vec2 q = vec2(p.x * 1.5 - time * (.02 + min(wind, 60.) * .0012), p.y * 2.9);
+    q += .3 * vec2(fbm(q * 1.2 + seed), fbm(q * 1.2 + 9. + time * .012));
     return fbm(q * 1.75 + seed * 1.7);
 }
 
@@ -149,6 +152,15 @@ void main() {
     col += lamp * (lit0.r + glow.r * .8 + wide.r * 1.1) * min(lamps, 1.);
     float blink = .35 + .65 * smoothstep(-.2, .9, sin(time * 2.)); col += vec3(1., .2, .12) * (lit0.g + glow.g * 2.6) * min(lamps, 1.) * blink;
 
+    // 前景的芒草：越高的地方擺越多，一陣一陣順風擺
+    if (p.y < .34) {
+        float bend = pow(clamp(p.y / .27, 0., 1.), 2.), breeze = .004 + min(wind, 60.) * .0004, gust = .6 + .4 * sin(time * .37 + p.x * 1.3);
+        float sway = ((sin(time * 1.7 - p.x * 6.) * .65 + sin(time * 2.9 - p.x * 17.) * .35) * gust + .5) * breeze * bend;
+        vec4 g = texture(grass, vec2((p.x - sway + .4) / 2., p.y / .34)); g.rgb /= max(g.a, .001);
+        vec3 blade = mix(mix(front * .55, vec3(.97, .95, .91), pow(g.rgb, vec3(1.7))) * mix(vec3(1.), light, .6) * mix(1., .78, gloom), haze, .04 + .08 * gloom + .5 * fog);
+        col = mix(col, blade * mix(1., .34, night), g.a);
+    }
+
     float drift = fbm(vec2(p.x * 2.2 - time * .02, p.y * 7. + time * .01));
     col = mix(col, haze * 1.03, clamp(fog * (.35 + .85 * drift) * smoothstep(.95, .3, p.y) + (rain * .22 + snow * .12) * smoothstep(.75, .2, p.y), 0., .9));
 
@@ -160,6 +172,8 @@ void main() {
     col = mix(clamp(col, 0., 1.), paper, mist);
     outColor = vec4(clamp(col, 0., 1.), 1.);
 }`;
+
+const GRASS = .34;
 
 export const STAGES = [{ value: 'frame', label: '鋼構' }, { value: 'cladding', label: '外牆' }, { value: 'nearly', label: '快完工' }, { value: 'done', label: '已建廠' }];
 
@@ -273,14 +287,16 @@ function drawSite(stage) {
     }
     for (const x of [.75, .94, 1.12, 1.262, 1.5]) { line(x, .19, x, .262, .0018, tone(.3)); line(x, .262, x + .014, .264, .0016, tone(.3)); lamp(x + .014, .261, .0042); }
 
-    const stroke = (v, w, draw) => each(tone(v), OFF, c => { c.lineWidth = w * k; c.beginPath(); draw(c); c.stroke(); });
-    const blade = (x, h, lean) => stroke(.12 + rnd() * .34, .0012 + rnd() * .0012, c => { c.moveTo(X(x), Y(0)); c.quadraticCurveTo(X(x + lean * .2), Y(.12 + h * .7), X(x + lean), Y(.12 + h)); });
+    // 芒草另外畫一張（只有下面 0.34 高），讓它可以在畫面上隨風擺動
+    const field = Object.assign(document.createElement('canvas'), { width: 2 * k, height: Math.round(GRASS * k) }), g = field.getContext('2d'), G = y => (GRASS - y) * k;
+    const stroke = (v, w, draw) => { g.strokeStyle = tone(v); g.lineWidth = w * k; g.beginPath(); draw(g); g.stroke(); };
+    const blade = (x, h, lean) => stroke(.12 + rnd() * .34, .0012 + rnd() * .0012, c => { c.moveTo(X(x), G(0)); c.quadraticCurveTo(X(x + lean * .2), G(.12 + h * .7), X(x + lean), G(.12 + h)); });
     for (let i = 0; i < 1500; i++) { const x = -.4 + rnd() * 2, near = Math.min(1, Math.abs(x - .75) * 1.1 + .25); blade(x, (.055 + rnd() * .045) * (.75 + near * .35), (rnd() - .3) * .04); }
     for (let i = 0; i < 60; i++) {
         const x = i < 40 ? -.4 + Math.pow(rnd(), 1.6) * 1.05 : 1.36 + rnd() * .24, h = .08 + rnd() * .075, lean = .01 + rnd() * .03; blade(x, h, lean);
-        for (let j = 0; j < 16; j++) { const t = j / 16; stroke(.62 + rnd() * .3, .0011, c => { c.moveTo(X(x + lean + t * .004), Y(.12 + h - t * .03)); c.lineTo(X(x + lean + .006 + t * .008), Y(.12 + h + .012 - t * .034)); }); }
+        for (let j = 0; j < 16; j++) { const t = j / 16; stroke(.62 + rnd() * .3, .0011, c => { c.moveTo(X(x + lean + t * .004), G(.12 + h - t * .03)); c.lineTo(X(x + lean + .006 + t * .008), G(.12 + h + .012 - t * .034)); }); }
     }
-    return canvases;
+    return [...canvases, field];
 }
 
 export function createScene(canvas, stage) {
@@ -296,7 +312,7 @@ export function createScene(canvas, stage) {
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     const a = gl.getAttribLocation(program, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-    ['site', 'lights'].forEach((name, unit) => {
+    ['site', 'lights', 'grass'].forEach((name, unit) => {
         gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.uniform1i(gl.getUniformLocation(program, name), unit);
         for (const p of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, p, gl.CLAMP_TO_EDGE);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -323,14 +339,101 @@ export function createScene(canvas, stage) {
 
 const FRAME = 1000 / 30;
 
+// ── 偶爾路過的動物：畫在 WebGL 圖上面一層透明畫布，沒有動物時什麼都不畫 ──
+// 座標跟天空圖一樣：高度 1 = 畫面高度，y 往上增加；動物的腳在 y，身體往上長
+const TAU = Math.PI * 2;
+const ANIMALS = {
+    dog: { walks: true, size: .062, speed: .11, draw(c, u, step, t) {
+        const leg = (x, swing) => { c.moveTo(x * u, -.42 * u); c.lineTo((x + Math.sin(swing) * .15) * u, 0); }, wag = Math.sin(t * 11) * .07;
+        c.lineWidth = .085 * u; c.beginPath(); leg(.24, step); leg(.17, step + Math.PI); leg(-.28, step + Math.PI); leg(-.35, step);
+        c.moveTo(-.4 * u, -.6 * u); c.quadraticCurveTo(-.6 * u, (-.68 + wag) * u, -.62 * u, (-.92 + wag) * u); c.stroke();
+        c.beginPath(); c.ellipse(-.06 * u, -.56 * u, .41 * u, .16 * u, 0, 0, TAU); c.fill();
+        c.beginPath(); c.moveTo(.2 * u, -.66 * u); c.lineTo(.4 * u, -.9 * u); c.lineTo(.56 * u, -.78 * u); c.lineTo(.34 * u, -.48 * u); c.fill();
+        c.beginPath(); c.ellipse(.5 * u, -.87 * u, .13 * u, .11 * u, 0, 0, TAU); c.ellipse(.65 * u, -.82 * u, .1 * u, .055 * u, .25, 0, TAU); c.fill();
+        c.beginPath(); c.moveTo(.41 * u, -.94 * u); c.lineTo(.36 * u, -1.09 * u); c.lineTo(.51 * u, -.97 * u); c.fill();
+    } },
+    cat: { walks: true, size: .046, speed: .065, draw(c, u, step, t) {
+        const leg = (x, swing) => { c.moveTo(x * u, -.32 * u); c.lineTo((x + Math.sin(swing) * .1) * u, 0); }, sway = Math.sin(t * 1.6) * .06;
+        c.lineWidth = .07 * u; c.beginPath(); leg(.24, step); leg(.18, step + Math.PI); leg(-.22, step + Math.PI); leg(-.28, step);
+        c.moveTo(-.32 * u, -.42 * u); c.quadraticCurveTo(-.6 * u, -.5 * u, (-.5 + sway) * u, -.9 * u); c.stroke();
+        c.beginPath(); c.ellipse(0, -.4 * u, .35 * u, .12 * u, 0, 0, TAU); c.fill();
+        c.beginPath(); c.arc(.42 * u, -.56 * u, .12 * u, 0, TAU); c.fill();
+        c.beginPath(); c.moveTo(.32 * u, -.62 * u); c.lineTo(.33 * u, -.77 * u); c.lineTo(.41 * u, -.66 * u); c.moveTo(.43 * u, -.67 * u); c.lineTo(.5 * u, -.78 * u); c.lineTo(.53 * u, -.62 * u); c.fill();
+    } },
+    birds: { flies: true, size: .032, speed: .17, draw(c, u, step, t, a) {
+        a.flock.forEach(([dx, dy, k]) => {
+            const f = Math.sin(t * 9 + k), x = dx * u, y = (dy + Math.sin(t * 1.3 + k) * .25) * u;
+            c.lineWidth = .14 * u; c.beginPath(); c.moveTo(x - u, y - f * .55 * u); c.quadraticCurveTo(x - .45 * u, y - (.3 + f * .15) * u, x, y); c.quadraticCurveTo(x + .45 * u, y - (.3 + f * .15) * u, x + u, y - f * .55 * u); c.stroke();
+            c.beginPath(); c.ellipse(x + .05 * u, y, .2 * u, .08 * u, 0, 0, TAU); c.fill();
+        });
+    } },
+    egret: { flies: true, size: .085, speed: .1, white: true, draw(c, u, step, t) {
+        const f = Math.sin(t * 4.2), wing = (lift, shade) => {
+            c.fillStyle = shade; c.beginPath(); c.moveTo(.16 * u, -.04 * u); c.quadraticCurveTo(.08 * u, (-.12 - lift * .45) * u, -.14 * u, -lift * .9 * u); c.quadraticCurveTo(-.18 * u, -lift * .35 * u, -.28 * u, -.02 * u); c.closePath(); c.fill(); c.stroke();
+        };
+        c.lineWidth = .025 * u; wing(f * .8 + .1, '#e4e0d8');
+        c.fillStyle = '#f8f6f0'; c.beginPath(); c.ellipse(0, 0, .34 * u, .09 * u, -.05, 0, TAU); c.fill(); c.stroke();
+        c.beginPath(); c.arc(.36 * u, -.06 * u, .07 * u, 0, TAU); c.fill(); c.stroke();
+        c.strokeStyle = '#d9a43a'; c.lineWidth = .035 * u; c.beginPath(); c.moveTo(.42 * u, -.06 * u); c.lineTo(.62 * u, -.04 * u); c.stroke();
+        c.strokeStyle = '#3a3632'; c.beginPath(); c.moveTo(-.3 * u, .02 * u); c.lineTo(-.78 * u, .07 * u); c.stroke();
+        c.strokeStyle = 'rgba(70,68,64,.45)'; c.lineWidth = .025 * u; wing(-f * .8 + .25, '#fbfaf6');
+    } }
+};
+
+function mountCritters(canvas) {
+    const layer = document.createElement('canvas'), c = layer.getContext('2d');
+    Object.assign(layer.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
+    layer.setAttribute('aria-hidden', 'true'); canvas.after(layer);
+    let animal = null, nextAt = performance.now() + 12000 + Math.random() * 13000, drawn = false;
+    const pick = scene => {
+        const day = scene.night < .5, wet = scene.rain > .2 || scene.storm > 0 || scene.snow > 0;
+        return Object.keys(ANIMALS).filter(name => ANIMALS[name].walks ? !(wet && name === 'cat') : day && !wet);
+    };
+    const start = (name, now) => {
+        const kind = ANIMALS[name], dir = Math.random() < .5 ? 1 : -1;
+        animal = { name, kind, dir, born: now, y: kind.walks ? .2 + Math.random() * .018 : .5 + Math.random() * (name === 'birds' ? .28 : .14),
+            flock: Array.from({ length: 3 + Math.floor(Math.random() * 4) }, (_, i) => [-i * (1.6 + Math.random()) * 1.4, (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 1.1 + Math.random() * .6, Math.random() * TAU]) };
+    };
+    return {
+        // 測試用（天空預覽頁的按鈕）：馬上叫一隻出來
+        spawn(name, now = performance.now()) { if (ANIMALS[name]) start(name, now); },
+        draw(now, scene) {
+            if (!animal && now >= nextAt) {
+                const names = pick(scene);
+                if (names.length) start(names[Math.floor(Math.random() * names.length)], now);
+                nextAt = now + 50000 + Math.random() * 70000;
+            }
+            if (!animal) { if (drawn) { c.clearRect(0, 0, layer.width, layer.height); drawn = false; } return; }
+            const ratio = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;
+            if (layer.width !== Math.round(W * ratio) || layer.height !== Math.round(H * ratio)) { layer.width = Math.round(W * ratio); layer.height = Math.round(H * ratio); }
+            c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, W, H);
+            const { kind, dir } = animal, u = kind.size * H, t = (now - animal.born) / 1000, travelled = kind.speed * H * t, margin = u * (animal.name === 'birds' ? 20 : 2);
+            const x = dir > 0 ? -margin + travelled : W + margin - travelled;
+            if (travelled > W + margin * 2) { animal = null; return; }
+            const light = (scene.paper[0] + scene.paper[1] + scene.paper[2]) / 3 > .5, ink = light || kind.flies ? 'rgba(42,38,35,.88)' : 'rgba(222,214,200,.8)';
+            c.save(); c.translate(x, (1 - animal.y) * H); c.scale(dir, 1);
+            c.fillStyle = c.strokeStyle = kind.white ? 'rgba(70,68,64,.45)' : ink; c.lineCap = c.lineJoin = 'round';
+            const step = travelled / (u * .9) * Math.PI;
+            if (kind.walks) c.translate(0, -Math.abs(Math.sin(step)) * .025 * u);
+            kind.draw(c, u, step, t, animal); c.restore();
+            // 底部跟天空圖一樣漸漸霧進頁面底色
+            const fog = c.createLinearGradient(0, (1 - .34) * H, 0, (1 - .12) * H);
+            fog.addColorStop(0, 'rgba(0,0,0,0)'); fog.addColorStop(.6, 'rgba(0,0,0,.45)'); fog.addColorStop(1, 'rgba(0,0,0,1)');
+            c.globalCompositeOperation = 'destination-out'; c.fillStyle = fog; c.fillRect(0, (1 - .34) * H, W, .34 * H); c.globalCompositeOperation = 'source-over';
+            drawn = true;
+        }
+    };
+}
+
 export function mountSky(canvas, values, stage = 'frame') {
     let scene = createScene(canvas, stage), visible = true, last = 0;
     if (!scene) return null;
-    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const still = matchMedia('(prefers-reduced-motion: reduce)'), critters = mountCritters(canvas);
+    // 雲、芒草、動物都是裝飾：畫面捲出去、切到背景或系統設定「減少動態效果」就停
     const loop = now => {
         requestAnimationFrame(loop);
-        if (!scene || !visible || still.matches || now - last < FRAME - 2) return;
-        last = now; scene.draw(now / 1000);
+        if (!scene || !visible || document.hidden || still.matches || now - last < FRAME - 2) return;
+        last = now; scene.draw(now / 1000); critters.draw(now, values);
     };
     const redraw = () => { if (scene) { scene.update(values); scene.draw(performance.now() / 1000); } };
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas);
@@ -340,6 +443,7 @@ export function mountSky(canvas, values, stage = 'frame') {
     requestAnimationFrame(loop);
     return {
         update(next) { values = next; redraw(); },
-        setStage(next) { stage = next; if (scene) { scene.build(stage); redraw(); } }
+        setStage(next) { stage = next; if (scene) { scene.build(stage); redraw(); } },
+        spawn(name) { critters.spawn(name); }
     };
 }
