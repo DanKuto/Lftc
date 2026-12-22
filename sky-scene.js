@@ -449,28 +449,161 @@ const FLYERS = {
     } }
 };
 
+// ── 夜空小彩蛋：晚上看得到月亮時，每次開頁最多一次，從左往右飛過月亮前面（約 8 秒）──
+// 兩個隨機挑一個：小飛碟（圓滾滾的小外星人坐在飛碟裡，飛到月亮前停一下揮手再走）、紙鶴群（發光的紙鶴領著幾隻小紙鶴排成一列）
+// 都是原創造型。下雨、打雷、下雪、陰天（看不到月亮）不出現
+const VISIT = { first: [25, 90], retry: 15, duration: 8 };
+
+// 月亮在畫面上的位置（0–1，y 往上），跟 shader 的 place() 一樣的換算；山稜那段用約略值
+const moonAt2d = scene => scene && scene.moonUp ? [scene.moonSpot[0], Math.min(.84, Math.max(.5, lerp(.35, .86, scene.moonSpot[1])))] : [.5, .68];
+
+// 小飛碟：u 是飛碟半寬。順序：底下的光圈 → 小外星人 → 玻璃罩 → 飛碟本體 → 一圈小燈
+function ufo(c, u, t, waving) {
+    const pulse = .6 + .4 * Math.sin(t * 6);
+    // 底下的光：淡淡的光錐加一圈亮環
+    const cone = c.createLinearGradient(0, .2 * u, 0, 1.5 * u);
+    cone.addColorStop(0, `rgba(255,236,160,${.32 * pulse})`); cone.addColorStop(1, 'rgba(255,236,160,0)');
+    c.fillStyle = cone; c.beginPath(); c.moveTo(-.42 * u, .2 * u); c.lineTo(.42 * u, .2 * u); c.lineTo(.8 * u, 1.5 * u); c.lineTo(-.8 * u, 1.5 * u); c.closePath(); c.fill();
+    c.save(); c.shadowColor = 'rgba(255,226,140,.9)'; c.shadowBlur = .35 * u;
+    c.strokeStyle = `rgba(255,232,150,${.25 + .3 * pulse})`; c.lineWidth = .04 * u;
+    c.beginPath(); c.ellipse(0, .62 * u, .58 * u, .11 * u, 0, 0, TAU); c.stroke(); c.restore();
+    // 小外星人：圓滾滾的身體、兩個大眼睛、一根頭頂小天線
+    const by = -.4 * u, hop = Math.sin(t * 3) * .015 * u;
+    c.fillStyle = '#9fdcb6'; c.beginPath(); c.arc(0, by + hop, .27 * u, 0, TAU); c.fill();
+    c.strokeStyle = '#6fae8a'; c.lineWidth = .035 * u; c.beginPath(); c.moveTo(0, by - .26 * u + hop); c.lineTo(.04 * u, by - .34 * u + hop); c.stroke();
+    c.fillStyle = `rgba(255,214,120,${.7 + .3 * pulse})`; c.beginPath(); c.arc(.04 * u, by - .36 * u + hop, .045 * u, 0, TAU); c.fill();
+    const blink = (t % 3.1) > 2.95 ? .15 : 1;
+    for (const side of [-1, 1]) {
+        c.fillStyle = '#2b2723'; c.beginPath(); c.ellipse(side * .1 * u, by - .02 * u + hop, .065 * u, .085 * u * blink, 0, 0, TAU); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(side * .1 * u + .02 * u, by - .05 * u + hop, .022 * u, 0, TAU); c.fill();
+    }
+    c.fillStyle = 'rgba(240,130,130,.55)'; for (const side of [-1, 1]) { c.beginPath(); c.ellipse(side * .19 * u, by + .07 * u + hop, .04 * u, .025 * u, 0, 0, TAU); c.fill(); }
+    c.strokeStyle = '#2b2723'; c.lineWidth = .025 * u; c.beginPath(); c.arc(0, by + .07 * u + hop, .05 * u, .15 * Math.PI, .85 * Math.PI); c.stroke();
+    // 揮手：右手舉高左右搖；沒在揮時手放身體旁邊
+    const swing = waving * Math.sin(t * 11) * .5, ang = lerp(.4, -1.15, waving) + swing;
+    const hx = .2 * u + Math.cos(ang) * .22 * u, hy = by + .05 * u + Math.sin(ang) * .22 * u + hop;
+    c.lineCap = 'round'; c.beginPath(); c.moveTo(.18 * u, by + .06 * u + hop); c.lineTo(hx, hy);
+    c.strokeStyle = '#6fae8a'; c.lineWidth = .1 * u; c.stroke(); c.strokeStyle = '#9fdcb6'; c.lineWidth = .065 * u; c.stroke();
+    c.fillStyle = '#9fdcb6'; c.strokeStyle = '#6fae8a'; c.lineWidth = .02 * u; c.beginPath(); c.arc(hx, hy, .06 * u, 0, TAU); c.fill(); c.stroke();
+    // 玻璃罩
+    const glass = c.createLinearGradient(0, -.8 * u, 0, 0);
+    glass.addColorStop(0, 'rgba(200,230,255,.42)'); glass.addColorStop(1, 'rgba(160,200,235,.18)');
+    c.fillStyle = glass; c.strokeStyle = 'rgba(230,244,255,.7)'; c.lineWidth = .03 * u;
+    c.beginPath(); c.ellipse(0, -.06 * u, .46 * u, .74 * u, 0, Math.PI, TAU); c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = .045 * u; c.beginPath(); c.ellipse(0, -.06 * u, .36 * u, .62 * u, 0, 1.15 * Math.PI, 1.42 * Math.PI); c.stroke();
+    // 飛碟本體：上亮下暗的扁圓盤，中間一圈腰線
+    const disc = c.createLinearGradient(0, -.2 * u, 0, .26 * u);
+    disc.addColorStop(0, '#eef0f4'); disc.addColorStop(.5, '#b9c0cc'); disc.addColorStop(1, '#6e7686');
+    c.fillStyle = disc; c.beginPath(); c.ellipse(0, .04 * u, u, .25 * u, 0, 0, TAU); c.fill();
+    c.fillStyle = '#e2e5ec'; c.beginPath(); c.ellipse(0, -.03 * u, .62 * u, .1 * u, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(60,66,80,.55)'; c.lineWidth = .025 * u; c.beginPath(); c.ellipse(0, .06 * u, .96 * u, .15 * u, 0, .05 * Math.PI, .95 * Math.PI); c.stroke();
+    // 一圈小燈：輪流亮
+    const lamps = ['#ffd36e', '#8fe3ff', '#ff9fb8', '#ffd36e', '#8fe3ff', '#ff9fb8', '#ffd36e'];
+    lamps.forEach((color, i) => {
+        const a = .08 * Math.PI + i / (lamps.length - 1) * .84 * Math.PI, on = .35 + .65 * Math.max(0, Math.sin(t * 7 - i * .9));
+        const x = Math.cos(a) * .82 * u, y = .06 * u + Math.sin(a) * .13 * u;
+        c.save(); c.globalAlpha = on; c.shadowColor = color; c.shadowBlur = .25 * u; c.fillStyle = color;
+        c.beginPath(); c.arc(x, y, .055 * u, 0, TAU); c.fill(); c.restore();
+    });
+}
+
+// 紙鶴：側面、頭朝右；u 約是半個翼展。lift 1 = 翅膀抬最高、-1 = 壓到最低
+function crane(c, u, lift, glow) {
+    const light = glow ? '#fffaf0' : '#f6efe0', mid = glow ? '#f5e6c8' : '#e9dfca', dark = glow ? '#e2cca2' : '#d3c4a8';
+    const poly = (fill, pts) => { c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x * u, y * u) : c.moveTo(x * u, y * u)); c.closePath(); c.fill(); c.stroke(); };
+    c.strokeStyle = `rgba(150,115,70,${.3 + .2 * glow})`; c.lineWidth = .022 * u; c.lineJoin = 'round';
+    const tip = y => [-.04, y - (.16 + lift * .95)];
+    poly(dark, [[-.22, -.05], [.2, -.05], tip(.06)]);                   // 遠邊翅膀
+    poly(mid, [[-.08, 0], [-.74, -.58], [-.34, .08]]);                   // 尾巴（細長三角往後上翹）
+    poly(mid, [[.08, 0], [.68, -.64], [.32, .08]]);                      // 脖子
+    poly(light, [[.68, -.64], [.88, -.52], [.62, -.55]]);                // 頭：往前折下來的尖嘴
+    poly(light, [[-.4, .02], [0, -.12], [.4, .02], [0, .16]]);           // 身體（菱形）
+    c.beginPath(); c.moveTo(0, -.12 * u); c.lineTo(0, .16 * u); c.stroke(); // 身體中間的摺線
+    const [tx, ty] = tip(0);
+    poly(light, [[-.28, -.07], [.26, -.07], [tx + .04, ty]]);            // 近邊翅膀
+    c.beginPath(); c.moveTo(-.01 * u, -.07 * u); c.lineTo((tx + .04) * u, ty * u); c.stroke(); // 翅膀中間的摺線
+}
+
+const NIGHT = {
+    // 小飛碟：慢慢飛到月亮前面，停一下揮手，再加速飛走
+    ufo: { size: .1, place(t, W, H, a) {
+        const start = -1.4 * a.u, end = W + 1.4 * a.u, stop = Math.min(.85 * W, Math.max(.12 * W, a.moon[0] * W));
+        let x, wave = 0, tilt;
+        if (t < 3.2) { const k = t / 3.2; x = lerp(start, stop, 1 - (1 - k) ** 2); tilt = .14 * (1 - k); }
+        else if (t < 4.9) { const k = (t - 3.2) / 1.7; x = stop + Math.sin(k * Math.PI) * .04 * a.u; wave = Math.sin(k * Math.PI) ** .5; tilt = Math.sin(t * 2.4) * .03; }
+        else { const k = (t - 4.9) / 3.1; x = lerp(stop, end, k * k); tilt = .16 * k; }
+        return { x, y: (1 - a.moon[1]) * H + Math.sin(t * 2.2) * .05 * a.u, tilt, wave };
+    }, draw(c, u, t, a, at) { ufo(c, u, t, at.wave); } },
+    // 紙鶴群：發光的領隊在前，後面一列小紙鶴，等速飛過，翅膀一下一下拍
+    cranes: { size: .09, place(t, W, H, a) {
+        const trail = (a.flock.at(-1)[0] + 1) * .7 * a.u, start = -1.2 * a.u, end = W + trail + 1.2 * a.u;
+        return { x: lerp(start, end, t / VISIT.duration), y: (1 - a.moon[1]) * H + Math.sin(t * 1.3) * .25 * a.u, tilt: Math.sin(t * 1.3 + 1.2) * .05 };
+    }, draw(c, u, t) {
+        // 領隊後面的小光點
+        for (let i = 0; i < 7; i++) {
+            const k = ((t * 1.6 + i / 7) % 1), x = -(.5 + k * 2.4) * u, y = Math.sin(i * 2.3 + t * 3) * .18 * u + k * .1 * u;
+            c.fillStyle = `rgba(255,224,150,${.7 * (1 - k)})`; c.beginPath(); c.arc(x, y, (.06 + .04 * (1 - k)) * u, 0, TAU); c.fill();
+        }
+        this.flock.forEach(([back, drop, phase], i) => {
+            const s = .62 + .06 * Math.sin(phase * 7), x = -back * u, y = drop * u + Math.sin(t * 1.3 + i * .7) * .12 * u, lift = Math.sin(t * 5.2 - i * .55 + phase) * .85 + .1;
+            c.save(); c.translate(x, y); c.scale(s, s);
+            const halo = c.createRadialGradient(0, -.1 * u, 0, 0, -.1 * u, 1.1 * u);
+            halo.addColorStop(0, 'rgba(255,226,160,.22)'); halo.addColorStop(1, 'rgba(255,226,160,0)');
+            c.fillStyle = halo; c.beginPath(); c.arc(0, -.1 * u, 1.1 * u, 0, TAU); c.fill();
+            crane(c, u, lift, 0); c.restore();
+        });
+        // 領隊：大一點、帶暖光
+        const halo = c.createRadialGradient(0, -.15 * u, 0, 0, -.15 * u, 2 * u), pulse = .85 + .15 * Math.sin(t * 2.6);
+        halo.addColorStop(0, `rgba(255,222,140,${.55 * pulse})`); halo.addColorStop(.45, `rgba(255,214,130,${.2 * pulse})`); halo.addColorStop(1, 'rgba(255,214,130,0)');
+        c.fillStyle = halo; c.beginPath(); c.arc(0, -.15 * u, 2 * u, 0, TAU); c.fill();
+        c.save(); c.shadowColor = 'rgba(255,220,140,.95)'; c.shadowBlur = .6 * u; crane(c, u, Math.sin(t * 4.6) * .85 + .1, 1); c.restore();
+    } }
+};
+
 function mountFlyers(canvas) {
     const layer = document.createElement('canvas'), c = layer.getContext('2d');
     Object.assign(layer.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', pointerEvents: 'none' });
     layer.setAttribute('aria-hidden', 'true'); canvas.after(layer);
-    let flyer = null, nextAt = performance.now() + 12000 + Math.random() * 13000, drawn = false;
-    const start = (name, now) => {
+    let flyer = null, nextAt = performance.now() + 12000 + Math.random() * 13000, drawn = false, waiting = null;
+    let visitAt = performance.now() + (VISIT.first[0] + Math.random() * (VISIT.first[1] - VISIT.first[0])) * 1000, visited = false;
+    const start = (name, now, scene) => {
+        if (NIGHT[name]) {
+            flyer = { name, kind: NIGHT[name], night: true, born: now, moon: moonAt2d(scene), seed: Math.random(),
+                flock: Array.from({ length: 4 + Math.floor(Math.random() * 3) }, (_, i) => [1.5 + i * 1.55, .18 + i * .16 + (Math.random() - .5) * .12, Math.random() * TAU]) };
+            return;
+        }
         const kind = FLYERS[name], count = 3 + Math.floor(Math.random() * 5);
         flyer = { name, kind, dir: Math.random() < .5 ? 1 : -1, born: now, y: .5 + Math.random() * (name === 'birds' ? .28 : .14), seed: Math.random(),
             flock: Array.from({ length: count }, (_, i) => [-i * (2.2 + Math.random() * 1.4), (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (1.1 + Math.random() * .8), Math.random()]) };
     };
     return {
-        spawn(name, now = performance.now()) { if (FLYERS[name]) start(name, now); },
-        draw(now, scene) {
+        // 測試用：下一格就叫出來（白天也可以）
+        spawn(name) { if (FLYERS[name] || NIGHT[name]) waiting = name; },
+        draw(now, scene, busy) {
+            if (waiting) { start(waiting, now, scene); waiting = null; }
             if (!flyer && now >= nextAt) {
                 if (scene.night < .5 && !(scene.rain > .2 || scene.storm > 0 || scene.snow > 0)) start(Math.random() < .65 ? 'birds' : 'egret', now);
                 nextAt = now + 50000 + Math.random() * 70000;
+            }
+            // 夜空小彩蛋：時間到了但條件不合（白天、沒月亮、下雨、鯤鵬正在播…）就過一陣子再看，出現過一次就不再出現
+            if (!flyer && !visited && now >= visitAt) {
+                if (!busy && scene.night >= .5 && scene.moonUp && scene.clear > 0 && !(scene.rain > .2 || scene.storm > 0 || scene.snow > 0)) {
+                    start(Math.random() < .5 ? 'ufo' : 'cranes', now, scene); visited = true;
+                } else visitAt = now + VISIT.retry * 1000;
             }
             if (!flyer) { if (drawn) { c.clearRect(0, 0, layer.width, layer.height); drawn = false; } return; }
             const ratio = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;
             if (layer.width !== Math.round(W * ratio) || layer.height !== Math.round(H * ratio)) { layer.width = Math.round(W * ratio); layer.height = Math.round(H * ratio); }
             c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, W, H);
-            const { kind, dir } = flyer, u = kind.size * H, t = (now - flyer.born) / 1000, travelled = kind.speed * H * t, margin = u * (flyer.name === 'birds' ? 26 : 2);
+            const t = (now - flyer.born) / 1000;
+            if (flyer.night) {
+                if (t > VISIT.duration) { flyer = null; return; }
+                const { kind } = flyer, u = flyer.u = kind.size * H, at = kind.place(t, W, H, flyer);
+                c.save(); c.translate(at.x, at.y); c.rotate(at.tilt); c.lineCap = c.lineJoin = 'round';
+                kind.draw.call(flyer, c, u, t, flyer, at); c.restore(); drawn = true;
+                return;
+            }
+            const { kind, dir } = flyer, u = kind.size * H, travelled = kind.speed * H * t, margin = u * (flyer.name === 'birds' ? 26 : 2);
             if (travelled > W + margin * 2) { flyer = null; return; }
             c.save(); c.translate(dir > 0 ? -margin + travelled : W + margin - travelled, (1 - flyer.y) * H); c.scale(dir, 1);
             c.fillStyle = c.strokeStyle = '#3a3530'; c.lineCap = c.lineJoin = 'round';
@@ -483,7 +616,7 @@ export function mountSky(canvas, values, stage = 'frame') {
     let scene = createScene(canvas, stage), visible = true, last = 0, showing = false;
     if (!scene) return null;
     const still = matchMedia('(prefers-reduced-motion: reduce)'), film = mountFilm(), flyers = mountFlyers(canvas);
-    // 雲、芒草、鯤鵬、鳥都是裝飾：畫面捲出去、切到背景或系統設定「減少動態效果」就停
+    // 雲、芒草、鯤鵬、鳥、夜空小彩蛋都是裝飾：畫面捲出去、切到背景或系統設定「減少動態效果」就停
     const loop = now => {
         requestAnimationFrame(loop);
         if (!scene || !visible || document.hidden || still.matches) { film.hold(); return; }
@@ -491,7 +624,7 @@ export function mountSky(canvas, values, stage = 'frame') {
         last = now;
         const alpha = film.alpha(now);
         if (alpha > 0 || showing) { scene.film(film.video, alpha); showing = alpha > 0; }
-        scene.draw(now / 1000); flyers.draw(now, values);
+        scene.draw(now / 1000); flyers.draw(now, values, alpha > 0);
     };
     const redraw = () => { if (scene) { scene.update(values); scene.draw(performance.now() / 1000); } };
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas);
