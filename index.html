@@ -2,6 +2,7 @@
 <html lang="zh-TW">
 <head>
     <script>if (location.hostname === 'dankuto.github.io') location.replace('https://lftc-three.vercel.app/' + location.search);</script>
+    <script>if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.classList.add('theme-dark');</script>
     <meta charset="UTF-8">
     <script>/* 量載入速度用：網址加 ?perf=1，開頁 8 秒後蓋一層文字報告（平常不會出現） */
     if (/[?&]perf=1/.test(location.search)) {
@@ -32,10 +33,12 @@
     <link rel="modulepreload" href="sky-scene.js">
     <link rel="modulepreload" href="holidays.js">
     <meta name="theme-color" content="#f8f4ec" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#36322e" media="(prefers-color-scheme: dark)">
     <style>
         :root { color-scheme: light dark; --paper: 248 244 236; --sheet: 255 253 248; --seal: 181 69 45; --stone-50: 250 247 240; --stone-100: 241 235 223; --stone-200: 233 226 213; --stone-300: 207 198 183; --stone-400: 138 129 117; --stone-500: 117 108 96; --stone-600: 92 84 74; --stone-700: 69 63 56; --stone-800: 51 46 41; --stone-900: 43 39 35; }
-        @media (prefers-color-scheme: dark) { :root { --paper: 23 21 19; --sheet: 33 30 27; --seal: 236 138 114; --stone-50: 28 25 23; --stone-100: 44 40 36; --stone-200: 56 51 46; --stone-300: 84 77 69; --stone-400: 150 141 129; --stone-500: 171 162 149; --stone-600: 194 185 173; --stone-700: 213 205 194; --stone-800: 229 222 212; --stone-900: 243 237 227; } }
+        /* 深色模式：暖深灰，不要全黑（Dan 2026-12-22）。網址加 ?theme=dark 可在淺色裝置上看深色（測試用） */
+        @media (prefers-color-scheme: dark) { :root { --paper: 54 50 46; --sheet: 66 61 56; --seal: 236 138 114; --stone-50: 60 56 52; --stone-100: 74 69 64; --stone-200: 87 81 75; --stone-300: 112 105 97; --stone-400: 163 154 142; --stone-500: 181 172 160; --stone-600: 200 192 180; --stone-700: 218 210 199; --stone-800: 232 225 215; --stone-900: 245 239 229; } }
+        :root.theme-dark { color-scheme: dark; --paper: 54 50 46; --sheet: 66 61 56; --seal: 236 138 114; --stone-50: 60 56 52; --stone-100: 74 69 64; --stone-200: 87 81 75; --stone-300: 112 105 97; --stone-400: 163 154 142; --stone-500: 181 172 160; --stone-600: 200 192 180; --stone-700: 218 210 199; --stone-800: 232 225 215; --stone-900: 245 239 229; }
         /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成淡底＋同色系深字 */
         .cbg-red-500 { --pale: #f0cdc6; --deep: #8c3224; }
         .cbg-rose-500 { --pale: #f0cfd6; --deep: #8a3350; }
@@ -59,6 +62,8 @@
             [class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 88%, rgb(var(--paper))); color: var(--pale); }
             .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 45%, rgb(var(--paper))); color: color-mix(in srgb, var(--pale) 68%, rgb(var(--paper))); }
         }
+        .theme-dark [class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 88%, rgb(var(--paper))); color: var(--pale); }
+        .theme-dark .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 45%, rgb(var(--paper))); color: color-mix(in srgb, var(--pale) 68%, rgb(var(--paper))); }
         .cnum[class*="cbg-"] { background-color: transparent; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
