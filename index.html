@@ -31,11 +31,11 @@
     <link rel="modulepreload" href="sky.js">
     <link rel="modulepreload" href="sky-scene.js">
     <link rel="modulepreload" href="holidays.js">
-    <meta name="theme-color" content="#f8f4ec" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#171513" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="light only">
+    <meta name="theme-color" content="#f8f4ec">
     <style>
-        :root { color-scheme: light dark; --paper: 248 244 236; --sheet: 255 253 248; --seal: 181 69 45; --stone-50: 250 247 240; --stone-100: 241 235 223; --stone-200: 233 226 213; --stone-300: 207 198 183; --stone-400: 138 129 117; --stone-500: 117 108 96; --stone-600: 92 84 74; --stone-700: 69 63 56; --stone-800: 51 46 41; --stone-900: 43 39 35; }
-        @media (prefers-color-scheme: dark) { :root { --paper: 23 21 19; --sheet: 33 30 27; --seal: 236 138 114; --stone-50: 28 25 23; --stone-100: 44 40 36; --stone-200: 56 51 46; --stone-300: 84 77 69; --stone-400: 150 141 129; --stone-500: 171 162 149; --stone-600: 194 185 173; --stone-700: 213 205 194; --stone-800: 229 222 212; --stone-900: 243 237 227; } }
+        :root { color-scheme: light only; --paper: 248 244 236; --sheet: 255 253 248; --seal: 181 69 45; --stone-50: 250 247 240; --stone-100: 241 235 223; --stone-200: 233 226 213; --stone-300: 207 198 183; --stone-400: 138 129 117; --stone-500: 117 108 96; --stone-600: 92 84 74; --stone-700: 69 63 56; --stone-800: 51 46 41; --stone-900: 43 39 35; }
+        html, body { background-color: rgb(var(--paper)); }
         /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成淡底＋同色系深字 */
         .cbg-red-500 { --pale: #f0cdc6; --deep: #8c3224; }
         .cbg-rose-500 { --pale: #f0cfd6; --deep: #8a3350; }
@@ -55,10 +55,6 @@
         [class*="cbg-"] { background-color: var(--pale); color: var(--deep); }
         .cline[class*="cbg-"] { background-color: color-mix(in srgb, var(--pale) 45%, var(--deep)); }
         .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--pale) 55%, rgb(var(--paper))); color: color-mix(in srgb, var(--deep) 72%, rgb(var(--paper))); }
-        @media (prefers-color-scheme: dark) {
-            [class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 88%, rgb(var(--paper))); color: var(--pale); }
-            .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 45%, rgb(var(--paper))); color: color-mix(in srgb, var(--pale) 68%, rgb(var(--paper))); }
-        }
         .cnum[class*="cbg-"] { background-color: transparent; }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -841,7 +837,6 @@
 
                 performance.mark('vue-mounted');
                 window.bootProgress?.(40, 88);
-                matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { this.paper = pageColor(); });
                 // 先送出讀行事曆和設定的要求，資料到了才收掉讀取畫面；天空圖畫起來比較吃效能，等行事曆出來後再畫
                 let steps = 0;
                 const step = () => window.bootProgress?.(40 + ++steps * 12);
