@@ -429,30 +429,49 @@ const FLYERS = {
             c.save(); c.translate(x, y); c.scale(1, .82); bird(c, u, beat); c.restore();
         });
     } },
-    // 白鷺鷥：側面看，翅膀又大又慢，脖子縮成 S、腳往後伸
+    // 白鷺鷥（小白鷺）：側面看。飛的時候脖子整個縮回肩膀、喉下垂成一個彎，頭貼著身體前端；
+    // 黑色長嘴往前，黑腳直直拖在尾巴後面、露出黃色腳趾；翅膀寬而圓，慢慢深深地一直拍（往下拍時翅膀彎成弓形），偶爾滑一小段
     egret: { size: .085, speed: .09, white: true, draw(c, u, t, a) {
-        const beat = wingbeat(t, a.seed, { rate: 1.6, flapShare: .72, glide: .15 }), lift = beat.lift, fold = beat.fold, y0 = beat.bob * .5 * u;
+        const beat = wingbeat(t, a.seed, { rate: 2.3, flapShare: .9, glide: .12 }), lift = beat.lift, y0 = beat.bob * .45 * u;
+        const P = (x, y) => [x * u, y0 + y * u];
+        const path = (pts, close = true) => { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); if (close) c.closePath(); };
+        // 翅膀：肩在背上，腕關節在中間，翼尖最遠；往下拍時腕比翼尖高，翅膀拱成弓形
         const wing = (shade, depth) => {
-            const wrist = [.02, -(lift * .3 + .02) * depth], tip = [-.42 + fold * .14, -(lift * .62 - fold * .18) * depth];
-            c.fillStyle = shade; c.beginPath(); c.moveTo(.16 * u, y0 - .02 * u); c.quadraticCurveTo(.12 * u, y0 + (wrist[1] - .04) * u, wrist[0] * u, y0 + wrist[1] * u);
-            c.quadraticCurveTo(-.2 * u, y0 + (wrist[1] + tip[1]) * .55 * u, tip[0] * u, y0 + tip[1] * u);
-            c.quadraticCurveTo(-.26 * u, y0 + (tip[1] * .35 + .04) * u, -.2 * u, y0 + .01 * u); c.closePath(); c.fill(); c.stroke();
+            const down = Math.max(0, -lift), wrist = [.07, -(lift * .36 + down * .1) * depth], tip = [-.1, -(lift * (lift > 0 ? .82 : .56)) * depth + down * .05];
+            const back = [-.3, .01], end = [lerp(tip[0], back[0], .35) - .04, lerp(tip[1], back[1], .3)];
+            c.fillStyle = shade; c.beginPath();
+            c.moveTo(...P(.15, -.06)); c.quadraticCurveTo(...P(.14, wrist[1] * .5 - .04), ...P(...wrist));
+            c.quadraticCurveTo(...P(.02, (wrist[1] + tip[1]) * .5), ...P(...tip));
+            // 翼尖圓圓的、後緣一排飛羽一路接回身體後段
+            c.quadraticCurveTo(...P(tip[0] - .1, tip[1] + (tip[1] < 0 ? .04 : -.04)), ...P(...end));
+            for (let i = 1; i <= 4; i++) { const k = i / 4, x = lerp(end[0], back[0], k), y = lerp(end[1], back[1], k); c.lineTo(...P(x + .025, y - .025 * Math.sign(tip[1] || 1))); c.lineTo(...P(x, y)); }
+            c.quadraticCurveTo(...P(-.12, .04), ...P(.02, .02)); c.closePath(); c.fill(); c.stroke();
         };
-        c.lineWidth = .02 * u; c.strokeStyle = 'rgba(70,68,64,.45)';
-        wing('#e2ded6', .8);
-        c.fillStyle = '#f8f6f0'; c.beginPath(); c.ellipse(0, y0, .32 * u, .085 * u, -.04, 0, TAU); c.fill(); c.stroke();
-        c.beginPath(); c.moveTo(.22 * u, y0 - .02 * u); c.quadraticCurveTo(.34 * u, y0 + .06 * u, .38 * u, y0 - .05 * u); c.lineWidth = .06 * u; c.strokeStyle = '#f8f6f0'; c.stroke();
-        c.fillStyle = '#f8f6f0'; c.beginPath(); c.arc(.39 * u, y0 - .06 * u, .055 * u, 0, TAU); c.fill();
-        c.strokeStyle = '#d9a43a'; c.lineWidth = .03 * u; c.beginPath(); c.moveTo(.43 * u, y0 - .06 * u); c.lineTo(.6 * u, y0 - .04 * u); c.stroke();
-        c.strokeStyle = '#3a3632'; c.lineWidth = .025 * u; c.beginPath(); c.moveTo(-.28 * u, y0 + .02 * u); c.lineTo(-.74 * u, y0 + .06 * u); c.stroke();
-        c.strokeStyle = 'rgba(70,68,64,.45)'; c.lineWidth = .02 * u; wing('#fbfaf6', 1);
+        c.lineJoin = 'round'; c.lineWidth = .018 * u; c.strokeStyle = 'rgba(70,68,64,.4)';
+        wing('#dedad2', .78);
+        // 腳：從腹部往後直直拖出去，黃腳趾
+        c.strokeStyle = '#2f2c29'; c.lineWidth = .013 * u;
+        c.beginPath(); c.moveTo(...P(-.1, .06)); c.lineTo(...P(-.64, .09)); c.moveTo(...P(-.07, .07)); c.lineTo(...P(-.62, .11)); c.stroke();
+        c.fillStyle = '#e2b53a'; for (const [x, y] of [[-.66, .09], [-.64, .11]]) { c.beginPath(); c.ellipse(...P(x, y), .035 * u, .012 * u, .1, 0, TAU); c.fill(); }
+        // 身體：細長、尾端尖
+        c.strokeStyle = 'rgba(70,68,64,.4)'; c.lineWidth = .018 * u; c.fillStyle = '#f8f6f0';
+        c.beginPath(); c.moveTo(...P(.2, -.02)); c.quadraticCurveTo(...P(.12, -.1), ...P(-.12, -.06)); c.quadraticCurveTo(...P(-.3, -.03), ...P(-.42, .02));
+        c.quadraticCurveTo(...P(-.24, .08), ...P(-.02, .08)); c.quadraticCurveTo(...P(.16, .08), ...P(.2, -.02)); c.fill(); c.stroke();
+        // 縮起來的脖子：從胸前往下彎出一個囊、再往上到頭（頭貼在身體前端，比背稍高）
+        c.beginPath(); c.moveTo(...P(.14, -.06)); c.quadraticCurveTo(...P(.3, -.02), ...P(.27, .07)); c.quadraticCurveTo(...P(.24, .13), ...P(.31, .04));
+        c.quadraticCurveTo(...P(.35, -.04), ...P(.3, -.08)); c.quadraticCurveTo(...P(.2, -.1), ...P(.14, -.06)); c.fill(); c.stroke();
+        c.beginPath(); c.ellipse(...P(.33, -.07), .055 * u, .042 * u, -.15, 0, TAU); c.fill(); c.stroke();
+        // 黑色長嘴，眼前一點黃
+        c.fillStyle = '#26231f'; path([P(.37, -.085), P(.58, -.06), P(.37, -.055)]); c.fill();
+        c.fillStyle = '#e8c45a'; c.beginPath(); c.arc(...P(.36, -.074), .012 * u, 0, TAU); c.fill();
+        wing('#fbfaf6', 1);
     } }
 };
 
-// ── 夜空小彩蛋：晚上看得到月亮時，每次開頁最多一次，從左往右飛過月亮前面（約 8 秒）──
-// 兩個隨機挑一個：小飛碟（圓滾滾的小外星人坐在飛碟裡，飛到月亮前停一下揮手再走）、紙鶴群（發光的紙鶴領著幾隻小紙鶴排成一列）
+// ── 夜空小彩蛋：晚上看得到月亮時，每次開頁最多一次，在月亮附近出現（約 5–8 秒）──
+// 兩個隨機挑一個：小飛碟（在月亮旁突然出現、瞬間閃到旁邊、又衝回來、再瞬間消失）、紙鶴群（像鳥群散開飛，其中一隻帶淡淡暖光）
 // 都是原創造型。下雨、打雷、下雪、陰天（看不到月亮）不出現
-const VISIT = { first: [25, 90], retry: 15, duration: 8 };
+const VISIT = { first: [25, 90], retry: 15 };
 
 // 月亮在畫面上的位置（0–1，y 往上），跟 shader 的 place() 一樣的換算；山稜那段用約略值
 const moonAt2d = scene => scene && scene.moonUp ? [scene.moonSpot[0], Math.min(.84, Math.max(.5, lerp(.35, .86, scene.moonSpot[1])))] : [.5, .68];
@@ -461,12 +480,12 @@ const moonAt2d = scene => scene && scene.moonUp ? [scene.moonSpot[0], Math.min(.
 const NIGHT_INK = '#161c2c', MOONLIT = 'rgba(205,212,224,', LAMP = 'rgba(240,206,140,';
 
 // 小飛碟：u 是飛碟半寬。暗色扁圓盤＋半透明玻璃罩，裡面坐一個圓圓的小外星人剪影；底下一層淡淡的暖光
-function ufo(c, u, t, waving) {
+function ufo(c, u, t) {
     const pulse = .5 + .5 * Math.sin(t * 2.4);
     const glow = c.createRadialGradient(0, .5 * u, 0, 0, .5 * u, 1.3 * u);
     glow.addColorStop(0, LAMP + (.16 + .06 * pulse) + ')'); glow.addColorStop(1, LAMP + '0)');
     c.fillStyle = glow; c.beginPath(); c.ellipse(0, .55 * u, 1.3 * u, .7 * u, 0, 0, TAU); c.fill();
-    // 小外星人：圓頭圓身，兩顆小亮點是眼睛，揮手時一隻短手在頭旁邊晃
+    // 小外星人：圓頭圓身，兩顆小亮點是眼睛
     const by = -.36 * u, hop = Math.sin(t * 3) * .01 * u;
     c.fillStyle = NIGHT_INK;
     c.beginPath(); c.arc(0, by + hop, .24 * u, 0, TAU); c.fill();
@@ -475,9 +494,6 @@ function ufo(c, u, t, waving) {
     const blink = (t % 3.1) > 2.95 ? .2 : 1;
     c.fillStyle = 'rgba(225,232,240,.75)';
     for (const side of [-1, 1]) { c.beginPath(); c.ellipse(side * .09 * u, by - .02 * u + hop, .035 * u, .045 * u * blink, 0, 0, TAU); c.fill(); }
-    const ang = lerp(.5, -1.2, waving) + waving * Math.sin(t * 10) * .5;
-    c.strokeStyle = NIGHT_INK; c.lineWidth = .07 * u; c.lineCap = 'round';
-    c.beginPath(); c.moveTo(.16 * u, by + .06 * u + hop); c.lineTo(.18 * u + Math.cos(ang) * .2 * u, by + .06 * u + Math.sin(ang) * .2 * u + hop); c.stroke();
     // 玻璃罩：很淡的月光色，只描一道上緣
     c.fillStyle = MOONLIT + '.13)'; c.beginPath(); c.ellipse(0, -.08 * u, .42 * u, .66 * u, 0, Math.PI, TAU); c.closePath(); c.fill();
     c.strokeStyle = MOONLIT + '.4)'; c.lineWidth = .025 * u; c.beginPath(); c.ellipse(0, -.08 * u, .42 * u, .66 * u, 0, 1.08 * Math.PI, 1.62 * Math.PI); c.stroke();
@@ -511,28 +527,37 @@ function crane(c, u, lift, warm) {
 }
 
 const NIGHT = {
-    // 小飛碟：慢慢飛到月亮前面，停一下揮手，再加速飛走
-    ufo: { size: .055, place(t, W, H, a) {
-        const start = -1.4 * a.u, end = W + 1.4 * a.u, stop = Math.min(.85 * W, Math.max(.12 * W, a.moon[0] * W));
-        let x, wave = 0, tilt;
-        if (t < 3.2) { const k = t / 3.2; x = lerp(start, stop, 1 - (1 - k) ** 2); tilt = .12 * (1 - k); }
-        else if (t < 4.9) { const k = (t - 3.2) / 1.7; x = stop + Math.sin(k * Math.PI) * .04 * a.u; wave = Math.sin(k * Math.PI) ** .5; tilt = Math.sin(t * 2.4) * .03; }
-        else { const k = (t - 4.9) / 3.1; x = lerp(stop, end, k * k); tilt = .14 * k; }
-        return { x, y: (1 - a.moon[1]) * H + Math.sin(t * 2.2) * .05 * a.u, tilt, wave };
-    }, draw(c, u, t, a, at) { ufo(c, u, t, at.wave); } },
-    // 紙鶴群：帶一點暖光的領隊在前，後面一列小紙鶴，等速飛過，翅膀一下一下拍
-    cranes: { size: .05, place(t, W, H, a) {
-        const trail = (a.flock.at(-1)[0] + 1) * .75 * a.u, start = -1.2 * a.u, end = W + trail + 1.2 * a.u;
-        return { x: lerp(start, end, t / VISIT.duration), y: (1 - a.moon[1]) * H + Math.sin(t * 1.3) * .25 * a.u, tilt: Math.sin(t * 1.3 + 1.2) * .05 };
+    // 小飛碟：像真的目擊那樣，在月亮旁邊突然出現、停住，一下子閃到旁邊，又一下子衝回來，最後瞬間射走不見
+    ufo: { size: .055, duration: 5.4, place(t, W, H, a) {
+        const home = [Math.min(.8 * W, Math.max(.15 * W, a.moon[0] * W - .05 * W)), (1 - a.moon[1]) * H - .1 * a.u];
+        const side = [home[0] + (home[0] < .55 * W ? 1 : -1) * .24 * W, home[1] + .06 * H], back = [home[0] + .015 * W, home[1] - .02 * H];
+        const away = [side[0] > home[0] ? -.3 * W : 1.3 * W, -.35 * H];
+        // 每一段：[開始秒數, 位置]；兩段之間只花 0.08 秒（瞬移），中間留一道淡淡的光痕
+        const legs = [[0, home], [1.7, side], [2.9, back], [4.5, away]], jump = .08;
+        let i = legs.length - 1; while (legs[i][0] > t) i--;
+        const [t0, to] = legs[i], from = i ? legs[i - 1][1] : to, k = clamp01((t - t0) / jump), x = lerp(from[0], to[0], k), y = lerp(from[1], to[1], k);
+        const hover = Math.sin(t * 2.6) * .04 * a.u, streak = i && t - t0 < .35 ? { from, alpha: 1 - (t - t0) / .35 } : null;
+        const alpha = Math.min(clamp01(t / .25), i === legs.length - 1 ? 1 - k : 1);
+        return { x, y: y + hover, tilt: Math.sin(t * 1.9) * .04, alpha, streak };
+    }, draw(c, u, t) { ufo(c, u, t); } },
+    // 紙鶴群：像真的鳥群那樣鬆鬆地散開飛，每隻自己拍翅、滑翔、前後上下慢慢換位置；遠的小一點暗一點，其中一隻帶淡淡暖光
+    cranes: { size: .05, duration: 8, place(t, W, H, a) {
+        const span = 6 * a.u, start = -span, end = W + span;
+        return { x: lerp(start, end, t / 8), y: (1 - a.moon[1]) * H + Math.sin(t * .9) * .3 * a.u, tilt: 0 };
     }, draw(c, u, t) {
-        this.flock.forEach(([back, drop, phase], i) => {
-            const s = .72 + .06 * Math.sin(phase * 7), x = -back * u, y = drop * u + Math.sin(t * 1.3 + i * .7) * .12 * u, lift = Math.sin(t * 5.2 - i * .55 + phase) * .85 + .1;
-            c.save(); c.translate(x, y); c.scale(s, s); crane(c, u, lift, 0); c.restore();
+        const order = this.flock.map((f, i) => [f[3], i]).sort((p, q) => p[0] - q[0]);
+        order.forEach(([depth, i]) => {
+            const [dx, dy, seed] = this.flock[i], warm = i === 0;
+            const x = (dx + Math.sin(t * .5 + seed * 6) * .7) * u, y = (dy + Math.sin(t * .7 + seed * 4) * .45) * u;
+            const beat = wingbeat(t, seed, { rate: 2.4 + seed * .6, flapShare: .6, glide: .25 }), s = .62 + depth * .38;
+            c.save(); c.translate(x, y + beat.bob * .3 * u); c.rotate(Math.sin(t * .8 + seed * 9) * .08); c.scale(s, s);
+            if (warm) {
+                const halo = c.createRadialGradient(0, -.1 * u, 0, 0, -.1 * u, 1.6 * u);
+                halo.addColorStop(0, LAMP + (.17 + .04 * Math.sin(t * 2.6)) + ')'); halo.addColorStop(1, LAMP + '0)');
+                c.fillStyle = halo; c.beginPath(); c.arc(0, -.1 * u, 1.6 * u, 0, TAU); c.fill();
+            }
+            c.globalAlpha = .7 + depth * .3; crane(c, u, beat.lift, warm ? 1 : 0); c.restore();
         });
-        const halo = c.createRadialGradient(0, -.1 * u, 0, 0, -.1 * u, 1.6 * u), pulse = .85 + .15 * Math.sin(t * 2.6);
-        halo.addColorStop(0, LAMP + .2 * pulse + ')'); halo.addColorStop(1, LAMP + '0)');
-        c.fillStyle = halo; c.beginPath(); c.arc(0, -.1 * u, 1.6 * u, 0, TAU); c.fill();
-        crane(c, u, Math.sin(t * 4.6) * .85 + .1, 1);
     } }
 };
 
@@ -545,7 +570,7 @@ function mountFlyers(canvas) {
     const start = (name, now, scene) => {
         if (NIGHT[name]) {
             flyer = { name, kind: NIGHT[name], night: true, born: now, moon: moonAt2d(scene), seed: Math.random(),
-                flock: Array.from({ length: 4 + Math.floor(Math.random() * 3) }, (_, i) => [1.5 + i * 1.55, .18 + i * .16 + (Math.random() - .5) * .12, Math.random() * TAU]) };
+                flock: Array.from({ length: 5 + Math.floor(Math.random() * 3) }, (_, i) => [i ? (Math.random() - .55) * 8 : 1.2, i ? (Math.random() - .5) * 3.2 : -.3, Math.random(), i ? Math.random() : 1]) };
             return;
         }
         const kind = FLYERS[name], count = 3 + Math.floor(Math.random() * 5);
@@ -573,9 +598,15 @@ function mountFlyers(canvas) {
             c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, W, H);
             const t = (now - flyer.born) / 1000;
             if (flyer.night) {
-                if (t > VISIT.duration) { flyer = null; return; }
+                if (t > flyer.kind.duration) { flyer = null; return; }
                 const { kind } = flyer, u = flyer.u = kind.size * H, at = kind.place(t, W, H, flyer);
-                c.save(); c.translate(at.x, at.y); c.rotate(at.tilt); c.lineCap = c.lineJoin = 'round';
+                // 瞬移留下的一道淡光痕
+                if (at.streak) {
+                    const g = c.createLinearGradient(at.streak.from[0], at.streak.from[1], at.x, at.y);
+                    g.addColorStop(0, LAMP + '0)'); g.addColorStop(1, LAMP + .35 * at.streak.alpha + ')');
+                    c.strokeStyle = g; c.lineWidth = .12 * u; c.lineCap = 'round'; c.beginPath(); c.moveTo(...at.streak.from); c.lineTo(at.x, at.y); c.stroke();
+                }
+                c.save(); c.globalAlpha = at.alpha ?? 1; c.translate(at.x, at.y); c.rotate(at.tilt); c.lineCap = c.lineJoin = 'round';
                 kind.draw.call(flyer, c, u, t, flyer, at); c.restore(); drawn = true;
                 return;
             }
