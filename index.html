@@ -91,7 +91,7 @@
         /* 進度線：照實際讀到哪裡往前走，跑滿 100% 才進行事曆 */
         #boot .bar { position: relative; width: 132px; height: 2px; border-radius: 2px; overflow: hidden; background: rgb(var(--stone-300) / .55); }
         #boot .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: rgb(var(--seal)); transition: width .5s ease-out; }
-        #boot .fill.full { transition-duration: .45s; }
+        #boot .fill.full { transition: width .7s cubic-bezier(.4, 0, .2, 1); }
         @media (prefers-reduced-motion: reduce) { #boot .word span { animation-duration: 4s; } }
         #sky canvas { transition: opacity .6s ease; }
         .header-transition { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
@@ -855,12 +855,21 @@
                     // 線先跑滿，停一下再淡出、進行事曆
                     const boot = document.getElementById('boot'), fill = boot?.querySelector('.fill');
                     if (!boot) return this.startSky();
-                    fill.classList.add('full');
-                    window.bootProgress?.(100);
+                    // 至少讓線跑 1.2 秒，資料很快到也看得到它跑完；跑滿後停 0.3 秒再進行事曆
+                    const wait = Math.max(0, 1200 - performance.now());
                     setTimeout(() => {
-                        boot.classList.add('done');
-                        setTimeout(() => this.startSky(), 80);
-                    }, 600);
+                        fill.classList.add('full');
+                        window.bootProgress?.(100);
+                        let finished = false;
+                        const finish = () => {
+                            if (finished) return;
+                            finished = true;
+                            boot.classList.add('done');
+                            setTimeout(() => this.startSky(), 80);
+                        };
+                        fill.addEventListener('transitionend', () => setTimeout(finish, 300), { once: true });
+                        setTimeout(finish, 1500);
+                    }, wait);
                 });
             },
             methods: {
