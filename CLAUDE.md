@@ -1,6 +1,6 @@
 # 工項進度行事曆
 
-AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（Vue 3 + Tailwind CDN + Firebase），上方的天空圖和天氣在 `sky.js`（計算）和 `sky-scene.js`（WebGL 繪圖），測試是 `sky.test.mjs`（`./check.sh` 會一起跑）。
+AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（Vue 3 + Tailwind + Firebase），上方的天空圖和天氣在 `sky.js`（計算）和 `sky-scene.js`（WebGL 繪圖），測試是 `sky.test.mjs`（`./check.sh` 會一起跑）。
 
 ## 部署
 - GitHub `DanKuto/Lftc` 的 `main` 一 push，Vercel 專案 `lftc` 就自動部署到正式網址 https://lftc-three.vercel.app/ 。
@@ -8,6 +8,12 @@ AP7、F25 兩個工地共用的工項排程網頁，主程式是 `index.html`（
 - 改動先在本機測（`python3 -m http.server 8767 --bind 127.0.0.1`，開 `http://127.0.0.1:8767/`），使用者確認後才 commit、push。
 - commit 前先跑 `./check.sh`，失敗就修到通過。
 - 使用者有時會直接在 GitHub 網頁上改檔案，動手前先 `git fetch` 確認有沒有落後。
+
+## 開頁速度（2026-12-22 整理）
+- 樣式是預先產生的 `tailwind.css`（Tailwind 3.4.19，設定在 `tailwind.config.cjs`），不要再用 Tailwind CDN（手機上即時編譯很慢）。改了 `index.html` 的 class 要跑 `./build-css.sh`，`./check.sh` 會檢查是不是最新。`tailwind.css` 要放在自訂 `<style>` 後面，覆蓋順序才跟以前一樣。
+- Google 字型用 preload 不擋畫面；Excel 工具（xlsx-js-style）在按「匯出EXCEL」時才下載（`startExport`），`exportExcel` 本身不動。Vue 鎖定 jsdelivr 的 3.5.48 正式版。
+- 開頭讀取畫面 `#boot`（LOADING... 加朱紅進度線）：進度照實際讀取往前走，設定和三個月工項都讀好才跑滿 100%，停 0.6 秒淡出，之後才畫天空圖（`startSky`）。8 秒顯示「網路有點慢」，25 秒提示重新整理。
+- 網址加 `?perf=1`，開頁 8 秒後蓋一層各檔案載入時間的報告（平常不出現）。
 
 ## 資料（Firestore 專案 lftc-b0e9b）
 - `tasks`：AP7 工項；`tasks_F25`：F25 工項。頁面同時讀兩個集合，工項的 `site` 欄位標示屬於哪邊。
