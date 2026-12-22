@@ -3,6 +3,21 @@
 <head>
     <script>if (location.hostname === 'dankuto.github.io') location.replace('https://lftc-three.vercel.app/' + location.search);</script>
     <meta charset="UTF-8">
+    <script>/* 量載入速度用：網址加 ?perf=1，開頁 8 秒後蓋一層文字報告（平常不會出現） */
+    if (/[?&]perf=1/.test(location.search)) {
+        const longTasks = []; try { new PerformanceObserver(list => longTasks.push(...list.getEntries())).observe({ type: 'longtask', buffered: true }); } catch (e) {}
+        addEventListener('load', () => setTimeout(() => {
+            const ms = v => Math.round(v), nav = performance.getEntriesByType('navigation')[0];
+            const lines = [`html done ${ms(nav.responseEnd)}  DOMContentLoaded ${ms(nav.domContentLoadedEventEnd)}  load ${ms(nav.loadEventEnd)}`,
+                ...performance.getEntriesByType('paint').map(e => `${e.name} ${ms(e.startTime)}`),
+                ...performance.getEntriesByType('mark').map(e => `MARK ${e.name} ${ms(e.startTime)}`),
+                `long tasks ${longTasks.length}, total ${ms(longTasks.reduce((s, e) => s + e.duration, 0))}ms, biggest ${ms(Math.max(0, ...longTasks.map(e => e.duration)))}ms: ` + longTasks.map(e => `${ms(e.startTime)}+${ms(e.duration)}`).join(' '),
+                ...performance.getEntriesByType('resource').map(e => `${ms(e.startTime)}-${ms(e.responseEnd)} ${Math.round(e.transferSize / 1024)}KB/${Math.round(e.decodedBodySize / 1024)}KB ${e.name.replace(/^https?:\/\//, '').slice(0, 80)}`)];
+            const pre = Object.assign(document.createElement('pre'), { id: 'perf', textContent: lines.join('\n') });
+            pre.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;background:#fff;color:#000;font:11px/1.4 monospace;padding:8px;white-space:pre-wrap;margin:0';
+            document.body.append(pre);
+        }, 8000));
+    }</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>工程執行紀錄系統 v51.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -522,6 +537,7 @@
     </div>
 
     <script type="module">
+        performance.mark('modules-loaded');
         import { createApp, nextTick } from 'https://unpkg.com/vue@3/dist/vue.esm-browser.js';
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-app.js";
         import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc, serverTimestamp, query, where, getDocs, enableIndexedDbPersistence } from "https://www.gstatic.com/firebasejs/10.8.1/firebase-firestore.js";
@@ -782,6 +798,7 @@
                 }
             },
             mounted() {
+                performance.mark('vue-mounted');
                 window.addEventListener('online', () => this.isOnline = true);
                 window.addEventListener('offline', () => this.isOnline = false);
                 window.addEventListener('touchstart', this.handleGlobalTouchStart, { passive: true });
@@ -794,6 +811,7 @@
 
                 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { this.paper = pageColor(); });
                 const painter = mountSky(this.$refs.skyCanvas, this.sky.scene, this.skyStage);
+                performance.mark('sky-mounted');
                 if (painter) {
                     this.$watch('sky', sky => painter.update(sky.scene));
                     this.$watch('skyStage', stage => painter.setStage(stage));
@@ -802,7 +820,7 @@
                 setInterval(this.tickSky, 60000);
                 document.addEventListener('visibilitychange', this.tickSky);
 
-                this.loadSurroundingMonths(this.currentYear, this.currentMonth);
+                this.loadSurroundingMonths(this.currentYear, this.currentMonth).then(() => performance.mark('calendar-data-ready'));
             },
             methods: {
                 setSiteFilter(value) {
