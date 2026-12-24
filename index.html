@@ -87,6 +87,7 @@
         .day-track { will-change: transform; }
         /* 沒在滑的時候只量當天那張卡的高度，旁邊兩張收起來（反正在畫面外） */
         .day-carousel.idle .day-pane:not(.cur) { height: 0; overflow: hidden; }
+        .day-carousel.moved { animation: none; z-index: 30; }
         @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
         .touch-pan-y { touch-action: pan-y; }
         /* 開頭：月曆馬上出現，工項讀好之前月曆中間轉一個朱印圈（朱紅弧線帶一枚「工」字小方印），讀好就縮小淡出、工項淡入 */
@@ -280,7 +281,7 @@
 
                         <div v-for="(gridInfo, mIndex) in threeMonthsGrids" :key="mIndex" class="w-1/3 select-none">
                             <template v-for="(week, wIndex) in toWeeks(gridInfo)" :key="wIndex">
-                                <div class="grid grid-cols-7 border-t border-stone-200">
+                                <div class="wk-row grid grid-cols-7 border-t border-stone-200">
                                     <div v-for="(day, index) in week" :key="index"
                                          class="min-h-[80px] pt-1 pb-1.5 flex flex-col overflow-visible"
                                          :class="day.day ? 'cursor-pointer' : ''"
@@ -1807,12 +1808,68 @@
                     }, ms + 20);
                 },
                 // 換日：三張卡一起往旁邊挪一格，畫面上看起來完全不動
+                // 滑到別週：卡片跟著移到那一週底下；滑到別月：月曆翻到那個月
                 shiftSelectedDay(step) {
                     if (!this.selectedDate) return;
                     const [y, m, d] = this.selectedDate.split('-').map(Number);
+                    const next = new Date(y, m - 1, d + step);
+                    const ds = this.toDateStr(next);
                     this._swipeShift = true;
-                    this.selectedDate = this.toDateStr(new Date(y, m - 1, d + step));
-                    nextTick(() => this.settleCarousel());
+                    this.selectedDate = ds;
+                    if (next.getFullYear() !== this.currentYear || next.getMonth() !== this.currentMonth) {
+                        nextTick(() => { this.settleCarousel(); this.slideMonthKeep(step, next, ds); });
+                        return;
+                    }
+                    const pane = this.$refs.swipeContainer?.children[1];
+                    const anchorRow = pane && [...pane.querySelectorAll('.wk-row')].findIndex(r => r.nextElementSibling?.id === 'day-panel');
+                    const weekOf = s => { const [a, b, c] = s.split('-').map(Number); const t = new Date(a, b - 1, c); return Math.floor((t.getDate() - 1 + new Date(a, b - 1, 1).getDay()) / 7); };
+                    if (!pane || weekOf(ds) === anchorRow) { nextTick(() => this.settleCarousel()); return; }
+                    // 先記下每一列和卡片現在的位置，換到新那週後從舊位置平滑移過去
+                    const els = () => [...pane.querySelectorAll('.wk-row'), this.carouselEl()].filter(Boolean);
+                    const before = new Map(els().map(el => [el === this.carouselEl() ? 'card' : el, el.getBoundingClientRect().top]));
+                    this._panelSliding = true;
+                    this.panelAnchor = ds;
+                    nextTick(() => {
+                        const card = this.carouselEl();
+                        if (card) card.classList.add('moved');
+                        const moving = [];
+                        els().forEach(el => {
+                            const old = before.get(el === card ? 'card' : el);
+                            if (old == null) return;
+                            const dy = old - el.getBoundingClientRect().top;
+                            if (Math.abs(dy) < 1) return;
+                            el.style.transition = 'none';
+                            el.style.transform = `translateY(${dy}px)`;
+                            if (el !== card) el.style.position = 'relative';
+                            moving.push(el);
+                        });
+                        this.settleCarousel();
+                        this._panelSliding = true;
+                        requestAnimationFrame(() => requestAnimationFrame(() => {
+                            moving.forEach(el => { el.style.transition = 'transform 380ms cubic-bezier(.25, .9, .3, 1)'; el.style.transform = ''; });
+                            setTimeout(() => {
+                                moving.forEach(el => { el.style.transition = ''; el.style.position = ''; });
+                                this._panelSliding = false;
+                            }, 400);
+                        }));
+                    });
+                },
+                // 跟按箭頭換月一樣滑過去，但保留選的那天，卡片出現在新月份的那一週底下
+                slideMonthKeep(dir, date, ds) {
+                    const container = this.$refs.swipeContainer;
+                    this._panelSliding = true;
+                    const finish = () => {
+                        this.currentYear = date.getFullYear();
+                        this.currentMonth = date.getMonth();
+                        this.panelAnchor = ds;
+                        this.loadSurroundingMonths(this.currentYear, this.currentMonth);
+                        if (container) { container.style.transition = 'none'; container.style.transform = 'translateX(-33.33%)'; }
+                        this._panelSliding = false;
+                    };
+                    if (!container) return finish();
+                    container.style.transition = 'transform 0.3s ease-out';
+                    container.style.transform = dir === 1 ? 'translateX(-66.66%)' : 'translateX(0%)';
+                    setTimeout(finish, 300);
                 },
                 selectDay(day) {
                     if (!day || !day.day || Date.now() < this.suppressClickUntil) return;
