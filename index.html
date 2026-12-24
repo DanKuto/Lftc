@@ -312,10 +312,10 @@
                                 </div>
 
                                 <div v-if="mIndex === 1 && selectedDate && week.some(d => d.dateStr === panelAnchor)"
-                                     class="day-carousel idle relative overflow-hidden cursor-default" id="day-panel" ref="dayCarousel"
+                                     class="day-carousel idle relative overflow-hidden cursor-default" id="day-panel"
                                      @touchstart.stop @mousedown.stop
                                      @pointerdown="panelSwipeStart" @pointermove="panelSwipeMove" @pointerup="panelSwipeEnd" @pointercancel="panelSwipeEnd">
-                                    <div class="day-track flex items-start" ref="dayTrack" style="transform: translateX(-100%)">
+                                    <div class="day-track flex items-start" style="transform: translateX(-100%)">
                                         <div v-for="pd in panelDays" :key="pd.date" class="day-pane w-full shrink-0 px-0.5 pb-4" :class="pd.off === 0 ? 'cur' : ''" :aria-hidden="pd.off !== 0 ? 'true' : null">
                                 <div class="day-panel bg-sheet rounded-[22px] px-4 pt-4 pb-1 shadow-[0_18px_40px_-22px_rgba(43,39,35,0.45)]">
                                             <div class="flex items-center justify-between">
@@ -1688,13 +1688,15 @@
                     return weeks;
                 },
                 // 資訊卡左右滑：往左滑換隔天、往右滑換前一天；跨週、跨月也可以
+                // 資訊卡在 v-for 裡面，ref 會是陣列，直接找畫面上那一張
+                carouselEl() { return document.getElementById('day-panel'); },
                 paneHeight(i) {
-                    const pane = this.$refs.dayTrack?.children[i];
+                    const pane = this.carouselEl()?.querySelector('.day-track')?.children[i];
                     return pane ? pane.offsetHeight : 0;
                 },
                 // 滑完回到平常：高度交給當天那張卡自己決定
                 settleCarousel() {
-                    const track = this.$refs.dayTrack, box = this.$refs.dayCarousel;
+                    const box = this.carouselEl(), track = box?.querySelector('.day-track');
                     if (track) { track.style.transition = 'none'; track.style.transform = 'translateX(-100%)'; }
                     if (box) { box.style.transition = 'none'; box.style.height = ''; box.classList.add('idle'); }
                     this._panelSliding = false;
@@ -1708,7 +1710,7 @@
                     const sw = this._panelSwipe;
                     if (!sw || sw.id !== e.pointerId) return;
                     const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
-                    const box = this.$refs.dayCarousel, track = this.$refs.dayTrack;
+                    const box = this.carouselEl(), track = box?.querySelector('.day-track');
                     if (!box || !track) return;
                     if (!sw.dir) {
                         if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
@@ -1740,7 +1742,7 @@
                     this._panelSwipe = null;
                     if (!sw || sw.dir !== 'x' || (e && sw.id !== e.pointerId)) return;
                     if (sw.raf) cancelAnimationFrame(sw.raf);
-                    const box = this.$refs.dayCarousel, track = this.$refs.dayTrack;
+                    const box = this.carouselEl(), track = box?.querySelector('.day-track');
                     if (!box || !track) return;
                     // 滑超過三分之一，或快速撥一下，就換日；不然彈回去
                     const flick = Math.abs(sw.v) > 0.35 && Math.abs(sw.dx) > 16 && Math.sign(sw.v) === Math.sign(sw.dx);
