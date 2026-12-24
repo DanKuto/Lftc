@@ -86,18 +86,22 @@
         .day-panel { animation: panelIn .22s ease-out; }
         @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
         .touch-pan-y { touch-action: pan-y; }
-        /* 開頭讀取畫面：不靠任何外部檔案，打開網頁馬上看得到，行事曆資料讀好才淡出 */
-        #boot { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: rgb(var(--paper)); color: rgb(var(--stone-500)); transition: opacity .45s ease, visibility .45s; }
+        /* 開頭：月曆馬上出現，工項讀好之前月曆中間轉一個朱印圈（朱紅弧線帶一枚「工」字小方印），讀好就縮小淡出、工項淡入 */
+        #boot { position: fixed; inset: 0; z-index: 100; background: rgb(var(--paper)); transition: opacity .25s ease, visibility .25s; }
         #boot.done { opacity: 0; visibility: hidden; }
-        #boot .word { font: 500 13px/1 -apple-system, BlinkMacSystemFont, "Helvetica Neue", system-ui, sans-serif; letter-spacing: .42em; padding-left: .42em; display: flex; }
-        #boot .word span { animation: bootWave 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * .09s); }
-        #boot .slow { font-size: 12px; letter-spacing: .08em; color: rgb(var(--stone-400)); min-height: 1em; }
-        @keyframes bootWave { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
-        /* 進度線：照實際讀到哪裡往前走，跑滿 100% 才進行事曆 */
-        #boot .bar { position: relative; width: 132px; height: 2px; border-radius: 2px; overflow: hidden; background: rgb(var(--stone-300) / .55); }
-        #boot .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: inherit; background: rgb(var(--seal)); transition: width .5s ease-out; }
-        #boot .fill.full { transition: width .7s cubic-bezier(.4, 0, .2, 1); }
-        @media (prefers-reduced-motion: reduce) { #boot .word span { animation-duration: 4s; } }
+        #boot-ring { position: fixed; left: 50%; top: var(--ring-top, 52vh); z-index: 101; width: 52px; height: 52px; margin: -26px 0 0 -26px; pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+        #boot-ring.out { opacity: 0; transform: scale(.6); }
+        #boot-ring .spin { position: absolute; inset: 0; animation: ringSpin 1.2s linear infinite; }
+        #boot-ring svg { position: absolute; inset: 0; overflow: visible; }
+        #boot-ring .track { stroke: rgb(var(--stone-300) / .7); }
+        #boot-ring .arc { stroke: rgb(var(--seal)); }
+        #boot-ring .seal { position: absolute; left: 37px; top: 20px; width: 12px; height: 12px; border-radius: 2px; background: rgb(var(--seal)); color: rgb(var(--paper)); font: 700 9px/12px "Noto Serif TC", "Songti TC", serif; text-align: center; box-shadow: inset 0 0 0 1px rgb(var(--paper) / .35); animation: ringSpin 1.2s linear infinite reverse; }
+        #boot-ring .slow { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; letter-spacing: .08em; color: rgb(var(--stone-400)); }
+        @keyframes ringSpin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { #boot-ring .spin, #boot-ring .seal { animation-duration: 3.6s; } }
+        /* 工項讀好之前先藏起來，讀好一起淡入 */
+        .trk { transition: opacity .45s ease; }
+        .tasks-pending .trk { opacity: 0; }
         #sky canvas { transition: opacity .6s ease; }
         .header-transition { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
     </style>
@@ -105,24 +109,41 @@
     <link rel="stylesheet" href="tailwind.css">
 </head>
 <body class="bg-stone-200/60 font-sans text-stone-800 antialiased scroll-smooth overflow-x-hidden">
-    <div id="boot" role="status" aria-live="polite">
-        <div class="word" aria-label="LOADING"><span style="--i:0">L</span><span style="--i:1">O</span><span style="--i:2">A</span><span style="--i:3">D</span><span style="--i:4">I</span><span style="--i:5">N</span><span style="--i:6">G</span><span style="--i:7">.</span><span style="--i:8">.</span><span style="--i:9">.</span></div>
-        <div class="bar"><div class="fill"></div></div>
+    <div id="boot"></div>
+    <div id="boot-ring" role="status" aria-live="polite" aria-label="讀取中">
+        <div class="spin">
+            <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+                <circle class="track" cx="26" cy="26" r="17" stroke-width="1.6"/>
+                <circle class="arc" cx="26" cy="26" r="17" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="26 81" transform="rotate(-90 26 26)"/>
+            </svg>
+            <span class="seal" aria-hidden="true">工</span>
+        </div>
         <div class="slow"></div>
     </div>
     <script>
-        // 進度線：bootProgress(n) 往前推到 n%（只會前進）；資料還沒到時自己慢慢爬，但不超過下一個關卡
-        window.bootProgress = (() => {
-            let shown = 0, cap = 30;
-            const fill = document.querySelector('#boot .fill');
-            const set = v => { shown = Math.max(shown, Math.min(v, 100)); fill.style.width = shown + '%'; };
-            const creep = setInterval(() => { if (shown < cap) set(shown + (cap - shown) * .08 + .2); }, 200);
-            requestAnimationFrame(() => set(8));
-            return (v, nextCap) => { set(v); if (nextCap) cap = Math.max(cap, nextCap); if (v >= 100) clearInterval(creep); };
+        // 朱印圈：月曆出來後移到月曆格子中間（attach），工項讀好就縮小淡出（done）
+        window.bootRing = (() => {
+            const ring = document.getElementById('boot-ring');
+            const slow = text => { if (!ring.classList.contains('out')) ring.querySelector('.slow').textContent = text; };
+            // 讀太久（網路很慢或檔案沒載到）就提示
+            setTimeout(() => slow('網路有點慢，還在讀取…'), 8000);
+            setTimeout(() => slow('讀不到資料，請檢查網路後重新整理'), 25000);
+            return {
+                attach(el) {
+                    if (!el) return;
+                    const r = el.getBoundingClientRect();
+                    const y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
+                    ring.style.position = 'absolute';
+                    ring.style.left = (r.left + r.width / 2 + scrollX) + 'px';
+                    ring.style.top = (y + scrollY) + 'px';
+                },
+                done() {
+                    ring.classList.add('out');
+                    ring.addEventListener('transitionend', () => ring.remove(), { once: true });
+                    setTimeout(() => ring.remove(), 800);
+                }
+            };
         })();
-        // 讀太久（網路很慢或檔案沒載到）就提示，不讓人一直看著動畫
-        setTimeout(() => { const b = document.getElementById('boot'); if (b && !b.classList.contains('done')) b.querySelector('.slow').textContent = '網路有點慢，還在讀取…'; }, 8000);
-        setTimeout(() => { const b = document.getElementById('boot'); if (b && !b.classList.contains('done')) b.querySelector('.slow').textContent = '讀不到資料，請檢查網路後重新整理'; }, 25000);
     </script>
     <div id="app" v-cloak class="max-w-md mx-auto bg-paper min-h-screen shadow-xl flex flex-col relative overflow-x-hidden pb-24">
 
@@ -242,7 +263,7 @@
                     <div v-for="(w, wi) in weekdayLabels" :key="wi" class="pl-[10px]" :class="wi === 0 || wi === 6 ? 'text-stone-400' : ''">{{ w }}</div>
                 </div>
 
-                <div class="relative w-full overflow-hidden touch-pan-y" ref="calendarViewport"
+                <div class="relative w-full overflow-hidden touch-pan-y" ref="calendarViewport" :class="tasksReady ? '' : 'tasks-pending'"
                      @touchstart.passive="handleTouchStart" @touchmove.passive="handleTouchMove" @touchend="handleTouchEnd"
                      @mousedown="handleMouseDown" @mousemove="handleMouseMove" @mouseup="handleMouseUp" @mouseleave="handleMouseLeave">
 
@@ -268,12 +289,12 @@
                                                     <!-- 透明的日期只用來取得寬度，讓名稱的中心對準上面的日期 -->
                                                     <span class="daynum num text-[18px] text-transparent"><span aria-hidden="true">{{ day.day }}</span><span class="absolute left-1/2 top-0 -translate-x-1/2 font-sans text-[11px] leading-[17px] tracking-[-0.03em] font-medium text-seal whitespace-nowrap">{{ day.holiday }}</span></span>
                                                 </div>
-                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" class="absolute left-[2px] -right-1 top-0 h-[17px] flex items-center gap-[2px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
+                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" class="trk absolute left-[2px] -right-1 top-0 h-[17px] flex items-center gap-[2px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
                                                      :class="day.tracks[n-1].isDone ? 'text-stone-400' : 'text-stone-800'">
                                                     <span class="cline w-[6px] h-[6px] rounded-full shrink-0" :class="[getContractorColor(day.tracks[n-1].task.contractor), day.tracks[n-1].isDone ? 'opacity-60' : '']"></span>{{ day.tracks[n-1].task.contractor || '未指定' }}
                                                 </div>
                                                 <div v-else-if="day.tracks[n-1]"
-                                                     class="text-[11px] leading-none whitespace-nowrap absolute top-0 bottom-[3px] flex items-center z-10 pointer-events-none"
+                                                     class="trk text-[11px] leading-none whitespace-nowrap absolute top-0 bottom-[3px] flex items-center z-10 pointer-events-none"
                                                      :class="[day.tracks[n-1]._calendarClasses, day.tracks[n-1].isTextVisible ? '!z-20' : '']">
                                                     <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden whitespace-nowrap shrink-0 font-bold leading-[17px]"
                                                           :style="day.tracks[n-1].spanDays > 1 ? { width: `calc(${day.tracks[n-1].spanDays * 100}% - 10px)` } : { maxWidth: '100%' }">{{ day.tracks[n-1].task.contractor || '未指定' }}</span>
@@ -285,7 +306,8 @@
 
                                 <div v-if="mIndex === 1 && selectedDate && week.some(d => d.dateStr === selectedDate)"
                                      class="day-panel bg-sheet rounded-[22px] mx-0.5 mb-4 px-4 pt-4 pb-1 cursor-default shadow-[0_18px_40px_-22px_rgba(43,39,35,0.45)]" id="day-panel"
-                                     @touchstart.stop @mousedown.stop>
+                                     @touchstart.stop @mousedown.stop
+                                     @pointerdown="panelSwipeStart" @pointermove="panelSwipeMove" @pointerup="panelSwipeEnd" @pointercancel="panelSwipeEnd">
                                     <div class="flex items-center justify-between">
                                         <div class="font-serif text-[19px] font-semibold text-stone-900">{{ panelTitle.date }}<span class="text-[13px] font-normal text-stone-500 ml-2.5">{{ panelTitle.weekday }}</span><span v-if="selectedDayTasks.length" class="font-sans text-[12px] font-normal text-stone-500 ml-2.5">{{ selectedDayTasks.length }} 組進場</span></div>
                                         <div class="flex items-center gap-2">
@@ -704,6 +726,7 @@
                     mainTouchStartY: 0,
                     isAtTopWhenTouchStarted: false,
                     selectedDate: null,
+                    tasksReady: false,
                     suppressClickUntil: 0,
                     now: skyNow(),
                     place: null,
@@ -846,36 +869,23 @@
                 onAuthStateChanged(auth, (user) => { this.user = user; });
 
                 performance.mark('vue-mounted');
-                window.bootProgress?.(40, 88);
                 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { this.paper = pageColor(); });
-                // 先送出讀行事曆和設定的要求，資料到了才收掉讀取畫面；天空圖畫起來比較吃效能，等行事曆出來後再畫
-                let steps = 0;
-                const step = () => window.bootProgress?.(40 + ++steps * 12);
-                const settingsReady = this.loadSettings().finally(step);
-                const calendarReady = this.loadSurroundingMonths(this.currentYear, this.currentMonth, step);
+                // 月曆一掛上就收掉底色、把朱印圈移到月曆中間；工項和設定都讀好才收掉圈、工項淡入
+                const settingsReady = this.loadSettings();
+                const calendarReady = this.loadSurroundingMonths(this.currentYear, this.currentMonth);
                 this.refreshWeather();
                 setInterval(this.tickSky, 60000);
                 document.addEventListener('visibilitychange', this.tickSky);
+                nextTick(() => {
+                    window.bootRing?.attach(this.$refs.calendarViewport);
+                    document.getElementById('boot')?.classList.add('done');
+                    // 天空圖比較吃效能，等月曆先畫出來的下一格再畫
+                    requestAnimationFrame(() => requestAnimationFrame(() => this.startSky()));
+                });
                 Promise.allSettled([settingsReady, calendarReady]).then(() => {
                     performance.mark('calendar-data-ready');
-                    // 線先跑滿，停一下再淡出、進行事曆
-                    const boot = document.getElementById('boot'), fill = boot?.querySelector('.fill');
-                    if (!boot) return this.startSky();
-                    // 至少讓線跑 1.2 秒，資料很快到也看得到它跑完；跑滿後停 0.3 秒再進行事曆
-                    const wait = Math.max(0, 1200 - performance.now());
-                    setTimeout(() => {
-                        fill.classList.add('full');
-                        window.bootProgress?.(100);
-                        let finished = false;
-                        const finish = () => {
-                            if (finished) return;
-                            finished = true;
-                            boot.classList.add('done');
-                            setTimeout(() => this.startSky(), 80);
-                        };
-                        fill.addEventListener('transitionend', () => setTimeout(finish, 300), { once: true });
-                        setTimeout(finish, 1500);
-                    }, wait);
+                    this.tasksReady = true;
+                    window.bootRing?.done();
                 });
             },
             methods: {
@@ -1639,6 +1649,67 @@
                         weeks.push(week);
                     }
                     return weeks;
+                },
+                // 資訊卡左右滑：往左滑換隔天、往右滑換前一天；跨週、跨月也可以
+                panelSwipeStart(e) {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    if (e.target.closest('button, a, input, select, textarea')) return;
+                    this._panelSwipe = { x: e.clientX, y: e.clientY, dx: 0, dir: null, el: e.currentTarget, id: e.pointerId };
+                },
+                panelSwipeMove(e) {
+                    const sw = this._panelSwipe;
+                    if (!sw || sw.id !== e.pointerId) return;
+                    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+                    if (!sw.dir) {
+                        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                        sw.dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+                        if (sw.dir === 'y') { this._panelSwipe = null; return; }
+                        try { sw.el.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
+                        sw.el.style.transition = 'none';
+                    }
+                    sw.dx = dx;
+                    sw.el.style.transform = `translateX(${dx * 0.55}px)`;
+                    sw.el.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, 0.35));
+                },
+                panelSwipeEnd(e) {
+                    const sw = this._panelSwipe;
+                    this._panelSwipe = null;
+                    if (!sw || sw.dir !== 'x' || (e && sw.id !== e.pointerId)) return;
+                    const el = sw.el;
+                    if (Math.abs(sw.dx) < 50) {
+                        el.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+                        el.style.transform = ''; el.style.opacity = '';
+                        return;
+                    }
+                    const step = sw.dx < 0 ? 1 : -1;
+                    el.style.transition = 'transform .14s ease-in, opacity .14s ease-in';
+                    el.style.transform = `translateX(${-step * 60}px)`; el.style.opacity = '0';
+                    setTimeout(() => this.shiftSelectedDay(step, el.getBoundingClientRect().top), 140);
+                },
+                shiftSelectedDay(step, oldTop) {
+                    if (!this.selectedDate) return;
+                    const [y, m, d] = this.selectedDate.split('-').map(Number);
+                    const next = new Date(y, m - 1, d + step);
+                    const ny = next.getFullYear(), nm = next.getMonth();
+                    if (ny !== this.currentYear || nm !== this.currentMonth) {
+                        this.currentYear = ny; this.currentMonth = nm;
+                        this.loadSurroundingMonths(ny, nm);
+                    }
+                    this.selectedDate = this.toDateStr(next);
+                    nextTick(() => {
+                        const el = document.getElementById('day-panel');
+                        if (!el) return;
+                        // 換到別週時資訊卡會跟著移到那一週下面，捲一下讓它停在原來的位置
+                        const moved = el.getBoundingClientRect().top - oldTop;
+                        if (Math.abs(moved) > 2) window.scrollBy(0, moved);
+                        el.style.animation = 'none';
+                        el.style.transition = 'none';
+                        el.style.transform = `translateX(${step * 60}px)`; el.style.opacity = '0';
+                        requestAnimationFrame(() => requestAnimationFrame(() => {
+                            el.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
+                            el.style.transform = ''; el.style.opacity = '';
+                        }));
+                    });
                 },
                 selectDay(day) {
                     if (!day || !day.day || Date.now() < this.suppressClickUntil) return;
