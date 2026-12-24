@@ -89,16 +89,18 @@
         /* 開頭：月曆馬上出現，工項讀好之前月曆中間轉一個朱印圈（朱紅弧線帶一枚「工」字小方印），讀好就縮小淡出、工項淡入 */
         #boot { position: fixed; inset: 0; z-index: 100; background: rgb(var(--paper)); transition: opacity .25s ease, visibility .25s; }
         #boot.done { opacity: 0; visibility: hidden; }
-        #boot-ring { position: fixed; left: 50%; top: var(--ring-top, 52vh); z-index: 101; width: 52px; height: 52px; margin: -26px 0 0 -26px; pointer-events: none; border-radius: 50%; background: rgb(var(--paper) / .88); box-shadow: 0 0 0 7px rgb(var(--paper) / .88); transition: opacity .3s ease, transform .3s ease; }
-        #boot-ring.out { opacity: 0; transform: scale(.6); }
-        #boot-ring .spin { position: absolute; inset: 0; animation: ringSpin 1.2s linear infinite; }
+        #boot-ring { position: fixed; left: 50%; top: var(--ring-top, 52vh); z-index: 101; display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 7px; border-radius: 40px; background: rgb(var(--paper) / .9); transform: translate(-50%, -50%); pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+        #boot-ring.out { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
+        #boot-ring .box { position: relative; width: 52px; height: 52px; flex: none; }
+        #boot-ring .spin { position: absolute; inset: 0; animation: ringSpin .7s linear infinite; }
         #boot-ring svg { position: absolute; inset: 0; overflow: visible; }
         #boot-ring .track { stroke: rgb(var(--stone-300) / .7); }
         #boot-ring .arc { stroke: rgb(var(--seal)); }
-        #boot-ring .seal { position: absolute; left: 37px; top: 20px; width: 12px; height: 12px; border-radius: 2px; background: rgb(var(--seal)); color: rgb(var(--paper)); font: 700 9px/12px "Noto Serif TC", "Songti TC", serif; text-align: center; box-shadow: inset 0 0 0 1px rgb(var(--paper) / .35); animation: ringSpin 1.2s linear infinite reverse; }
-        #boot-ring .slow { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; letter-spacing: .08em; color: rgb(var(--stone-400)); }
+        #boot-ring .seal { position: absolute; left: 37px; top: 20px; width: 12px; height: 12px; border-radius: 2px; background: rgb(var(--seal)); color: rgb(var(--paper)); font: 700 9px/12px "Noto Serif TC", "Songti TC", serif; text-align: center; box-shadow: inset 0 0 0 1px rgb(var(--paper) / .35); animation: ringSpin .7s linear infinite reverse; }
+        #boot-ring .label { font-size: 13px; letter-spacing: .12em; color: rgb(var(--stone-600)); white-space: nowrap; }
+        #boot-ring .slow { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; letter-spacing: .08em; color: rgb(var(--stone-400)); }
         @keyframes ringSpin { to { transform: rotate(360deg); } }
-        @media (prefers-reduced-motion: reduce) { #boot-ring .spin, #boot-ring .seal { animation-duration: 3.6s; } }
+        @media (prefers-reduced-motion: reduce) { #boot-ring .spin, #boot-ring .seal { animation-duration: 3s; } }
         /* 工項讀好之前先藏起來，讀好一起淡入 */
         .trk { transition: opacity .45s ease; }
         .tasks-pending .trk { opacity: 0; }
@@ -110,14 +112,17 @@
 </head>
 <body class="bg-stone-200/60 font-sans text-stone-800 antialiased scroll-smooth overflow-x-hidden">
     <div id="boot"></div>
-    <div id="boot-ring" role="status" aria-live="polite" aria-label="讀取中">
-        <div class="spin">
-            <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
-                <circle class="track" cx="26" cy="26" r="17" stroke-width="1.6"/>
-                <circle class="arc" cx="26" cy="26" r="17" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="26 81" transform="rotate(-90 26 26)"/>
-            </svg>
-            <span class="seal" aria-hidden="true">工</span>
+    <div id="boot-ring" role="status" aria-live="polite">
+        <div class="box">
+            <div class="spin">
+                <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+                    <circle class="track" cx="26" cy="26" r="17" stroke-width="1.6"/>
+                    <circle class="arc" cx="26" cy="26" r="17" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="26 81" transform="rotate(-90 26 26)"/>
+                </svg>
+                <span class="seal" aria-hidden="true">工</span>
+            </div>
         </div>
+        <span class="label">資料載入中</span>
         <div class="slow"></div>
     </div>
     <script>
@@ -1653,8 +1658,8 @@
                 // 資訊卡左右滑：往左滑換隔天、往右滑換前一天；跨週、跨月也可以
                 panelSwipeStart(e) {
                     if (e.pointerType === 'mouse' && e.button !== 0) return;
-                    if (e.target.closest('button, a, input, select, textarea')) return;
-                    this._panelSwipe = { x: e.clientX, y: e.clientY, dx: 0, dir: null, el: e.currentTarget, id: e.pointerId };
+                    if (this._panelSliding || e.target.closest('button, a, input, select, textarea')) return;
+                    this._panelSwipe = { x: e.clientX, y: e.clientY, dx: 0, dir: null, el: e.currentTarget, id: e.pointerId, t: performance.now(), v: 0 };
                 },
                 panelSwipeMove(e) {
                     const sw = this._panelSwipe;
@@ -1666,28 +1671,42 @@
                         if (sw.dir === 'y') { this._panelSwipe = null; return; }
                         try { sw.el.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
                         sw.el.style.transition = 'none';
+                        sw.el.style.animation = 'none';
                     }
-                    sw.dx = dx;
-                    sw.el.style.transform = `translateX(${dx * 0.55}px)`;
-                    sw.el.style.opacity = String(1 - Math.min(Math.abs(dx) / 600, 0.35));
+                    const now = performance.now();
+                    sw.v = (dx - sw.dx) / Math.max(now - sw.t, 1);
+                    sw.dx = dx; sw.t = now;
+                    // 跟著手指走
+                    sw.el.style.transform = `translateX(${dx}px)`;
                 },
                 panelSwipeEnd(e) {
                     const sw = this._panelSwipe;
                     this._panelSwipe = null;
                     if (!sw || sw.dir !== 'x' || (e && sw.id !== e.pointerId)) return;
                     const el = sw.el;
-                    if (Math.abs(sw.dx) < 50) {
-                        el.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
-                        el.style.transform = ''; el.style.opacity = '';
+                    // 滑超過 60px，或快速撥一下，就換日；不然彈回原位
+                    if (Math.abs(sw.dx) < 60 && !(Math.abs(sw.dx) > 20 && Math.abs(sw.v) > 0.5 && Math.sign(sw.v) === Math.sign(sw.dx))) {
+                        el.style.transition = 'transform .22s cubic-bezier(.2, .8, .2, 1)';
+                        el.style.transform = '';
                         return;
                     }
-                    const step = sw.dx < 0 ? 1 : -1;
-                    el.style.transition = 'transform .14s ease-in, opacity .14s ease-in';
-                    el.style.transform = `translateX(${-step * 60}px)`; el.style.opacity = '0';
-                    setTimeout(() => this.shiftSelectedDay(step, el.getBoundingClientRect().top), 140);
+                    this.shiftSelectedDay(sw.dx < 0 ? 1 : -1, el, sw.dx);
                 },
-                shiftSelectedDay(step, oldTop) {
-                    if (!this.selectedDate) return;
+                // 換日：舊的卡（複製一份）和新的卡一起往同一邊平滑滑過去，像翻頁
+                shiftSelectedDay(step, el, dx = 0) {
+                    if (!this.selectedDate || !el) return;
+                    this._panelSliding = true;
+                    const rect = el.getBoundingClientRect();
+                    const view = this.$refs.calendarViewport.getBoundingClientRect();
+                    const W = rect.width + 12;
+                    const frame = document.createElement('div');
+                    frame.style.cssText = `position:fixed;left:${view.left}px;top:${rect.top}px;width:${view.width}px;height:${rect.height}px;overflow:hidden;pointer-events:none;z-index:30`;
+                    const ghost = el.cloneNode(true);
+                    ghost.removeAttribute('id');
+                    ghost.style.cssText = `position:absolute;left:${rect.left - view.left}px;top:0;width:${rect.width}px;margin:0;animation:none;transition:none;transform:translateX(${dx}px)`;
+                    frame.appendChild(ghost);
+                    document.body.appendChild(frame);
+                    el.style.visibility = 'hidden';
                     const [y, m, d] = this.selectedDate.split('-').map(Number);
                     const next = new Date(y, m - 1, d + step);
                     const ny = next.getFullYear(), nm = next.getMonth();
@@ -1697,18 +1716,23 @@
                     }
                     this.selectedDate = this.toDateStr(next);
                     nextTick(() => {
-                        const el = document.getElementById('day-panel');
-                        if (!el) return;
-                        // 換到別週時資訊卡會跟著移到那一週下面，捲一下讓它停在原來的位置
-                        const moved = el.getBoundingClientRect().top - oldTop;
-                        if (Math.abs(moved) > 2) window.scrollBy(0, moved);
-                        el.style.animation = 'none';
-                        el.style.transition = 'none';
-                        el.style.transform = `translateX(${step * 60}px)`; el.style.opacity = '0';
-                        requestAnimationFrame(() => requestAnimationFrame(() => {
-                            el.style.transition = 'transform .2s ease-out, opacity .2s ease-out';
-                            el.style.transform = ''; el.style.opacity = '';
-                        }));
+                        const card = document.getElementById('day-panel');
+                        const done = () => { frame.remove(); this._panelSliding = false; };
+                        if (!card) return done();
+                        // 換到別週時卡會移到那一週下面，捲一下讓它停在原來的高度
+                        const moved = card.getBoundingClientRect().top - rect.top;
+                        if (Math.abs(moved) > 2) window.scrollBy({ top: moved, behavior: 'instant' });
+                        card.style.visibility = '';
+                        card.style.animation = 'none';
+                        card.style.transition = 'none';
+                        card.style.transform = `translateX(${dx + step * W}px)`;
+                        void card.offsetWidth;
+                        const ease = 'transform .32s cubic-bezier(.2, .8, .2, 1)';
+                        card.style.transition = ease;
+                        ghost.style.transition = ease;
+                        card.style.transform = 'translateX(0)';
+                        ghost.style.transform = `translateX(${-step * W}px)`;
+                        setTimeout(() => { done(); card.style.transition = ''; card.style.transform = ''; }, 360);
                     });
                 },
                 selectDay(day) {
