@@ -1808,7 +1808,7 @@
                     }, ms + 20);
                 },
                 // 換日：三張卡一起往旁邊挪一格，畫面上看起來完全不動
-                // 滑到別週：卡片跟著移到那一週底下；滑到別月：月曆翻到那個月
+                // 滑到別週：卡片移到那一週底下（卡片在畫面上不動，月曆列滑過去）；滑到別月：月曆翻到那個月
                 shiftSelectedDay(step) {
                     if (!this.selectedDate) return;
                     const [y, m, d] = this.selectedDate.split('-').map(Number);
@@ -1832,6 +1832,14 @@
                     nextTick(() => {
                         const card = this.carouselEl();
                         if (card) card.classList.add('moved');
+                        // 整頁跟著捲同樣的距離，卡片停在手指底下不動，換成月曆那幾列滑過卡片後面
+                        const shift = card ? card.getBoundingClientRect().top - before.get('card') : 0;
+                        if (shift) {
+                            const sp = document.getElementById('scroll-spacer');
+                            const room = document.documentElement.scrollHeight - innerHeight - scrollY;
+                            if (sp && shift > room) { sp.style.transition = 'none'; sp.style.height = (sp.offsetHeight + shift - room) + 'px'; }
+                            window.scrollTo(0, scrollY + shift);
+                        }
                         const moving = [];
                         els().forEach(el => {
                             const old = before.get(el === card ? 'card' : el);
