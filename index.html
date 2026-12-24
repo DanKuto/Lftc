@@ -83,22 +83,25 @@
         .upright { writing-mode: vertical-rl; letter-spacing: .35em; }
         .panel-btn { height: 36px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; transition: transform .1s; }
         .panel-btn:active { transform: scale(0.95); }
-        .day-panel { animation: panelIn .22s ease-out; }
+        .day-carousel { animation: panelIn .22s ease-out; touch-action: pan-y; }
+        .day-track { will-change: transform; }
+        /* 沒在滑的時候只量當天那張卡的高度，旁邊兩張收起來（反正在畫面外） */
+        .day-carousel.idle .day-pane:not(.cur) { height: 0; overflow: hidden; }
         @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
         .touch-pan-y { touch-action: pan-y; }
         /* 開頭：月曆馬上出現，工項讀好之前月曆中間轉一個朱印圈（朱紅弧線帶一枚「工」字小方印），讀好就縮小淡出、工項淡入 */
         #boot { position: fixed; inset: 0; z-index: 100; background: rgb(var(--paper)); transition: opacity .25s ease, visibility .25s; }
         #boot.done { opacity: 0; visibility: hidden; }
-        #boot-ring { position: fixed; left: 50%; top: var(--ring-top, 52vh); z-index: 101; display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 7px; border-radius: 40px; background: rgb(var(--paper) / .9); transform: translate(-50%, -50%); pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
-        #boot-ring.out { opacity: 0; transform: translate(-50%, -50%) scale(.6); }
-        #boot-ring .box { position: relative; width: 52px; height: 52px; flex: none; }
+        #boot-ring { position: fixed; left: min(calc(100vw - 14px), calc(50vw + 214px)); top: 248px; z-index: 101; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 40px; background: rgb(var(--paper) / .9); transform: translate(-100%, -100%); transform-origin: right bottom; pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+        #boot-ring.out { opacity: 0; transform: translate(-100%, -100%) scale(.6); }
+        #boot-ring .box { position: relative; width: 52px; height: 52px; flex: none; zoom: .58; }
         #boot-ring .spin { position: absolute; inset: 0; animation: ringSpin .7s linear infinite; }
         #boot-ring svg { position: absolute; inset: 0; overflow: visible; }
         #boot-ring .track { stroke: rgb(var(--stone-300) / .7); }
         #boot-ring .arc { stroke: rgb(var(--seal)); }
         #boot-ring .seal { position: absolute; left: 37px; top: 20px; width: 12px; height: 12px; border-radius: 2px; background: rgb(var(--seal)); color: rgb(var(--paper)); font: 700 9px/12px "Noto Serif TC", "Songti TC", serif; text-align: center; box-shadow: inset 0 0 0 1px rgb(var(--paper) / .35); animation: ringSpin .7s linear infinite reverse; }
-        #boot-ring .label { font-size: 13px; letter-spacing: .12em; color: rgb(var(--stone-600)); white-space: nowrap; }
-        #boot-ring .slow { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 12px; letter-spacing: .08em; color: rgb(var(--stone-400)); }
+        #boot-ring .label { font-size: 12px; letter-spacing: .12em; color: rgb(var(--stone-600)); white-space: nowrap; }
+        #boot-ring .slow { position: absolute; top: calc(100% + 4px); right: 10px; white-space: nowrap; font-size: 12px; letter-spacing: .08em; color: rgb(var(--stone-400)); }
         @keyframes ringSpin { to { transform: rotate(360deg); } }
         @media (prefers-reduced-motion: reduce) { #boot-ring .spin, #boot-ring .seal { animation-duration: 3s; } }
         /* 工項讀好之前先藏起來，讀好一起淡入 */
@@ -137,10 +140,9 @@
                 attach(el) {
                     if (!el) return;
                     const r = el.getBoundingClientRect();
-                    const y = (Math.max(r.top, 0) + Math.min(r.bottom, innerHeight)) / 2;
                     ring.style.position = 'absolute';
-                    ring.style.left = (r.left + r.width / 2 + scrollX) + 'px';
-                    ring.style.top = (y + scrollY) + 'px';
+                    ring.style.left = (r.right + scrollX - 4) + 'px';
+                    ring.style.top = (r.top + scrollY + 2) + 'px';
                 },
                 done() {
                     ring.classList.add('out');
@@ -194,7 +196,7 @@
                             <span class="pb-1 border-b-[1.5px]" :class="siteFilter === opt.value ? 'border-seal' : 'border-transparent'">{{ opt.label }}</span>
                         </button>
                     </div>
-                    <div class="flex">
+                    <div class="flex" ref="monthNav">
                         <button v-if="user" @click="showStages = !showStages" class="h-11 px-2 text-[13px] text-stone-600 hover:text-stone-900 active:scale-95 transition" :aria-expanded="showStages" aria-controls="stage-picker"><span class="flex items-center gap-1.5">廠房<svg width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="showStages ? 'rotate-180' : ''"><path d="M1 1l4 4 4-4"/></svg></span></button>
                         <button @click="executeSwipeAnimation(-1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="上個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L2 9l6 7"/></svg></button>
                         <button @click="executeSwipeAnimation(1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="下個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 7-6 7"/></svg></button>
@@ -309,91 +311,97 @@
                                     </div>
                                 </div>
 
-                                <div v-if="mIndex === 1 && selectedDate && week.some(d => d.dateStr === selectedDate)"
-                                     class="day-panel bg-sheet rounded-[22px] mx-0.5 mb-4 px-4 pt-4 pb-1 cursor-default shadow-[0_18px_40px_-22px_rgba(43,39,35,0.45)]" id="day-panel"
+                                <div v-if="mIndex === 1 && selectedDate && week.some(d => d.dateStr === panelAnchor)"
+                                     class="day-carousel idle relative overflow-hidden cursor-default" id="day-panel" ref="dayCarousel"
                                      @touchstart.stop @mousedown.stop
                                      @pointerdown="panelSwipeStart" @pointermove="panelSwipeMove" @pointerup="panelSwipeEnd" @pointercancel="panelSwipeEnd">
-                                    <div class="flex items-center justify-between">
-                                        <div class="font-serif text-[19px] font-semibold text-stone-900">{{ panelTitle.date }}<span class="text-[13px] font-normal text-stone-500 ml-2.5">{{ panelTitle.weekday }}</span><span v-if="selectedDayTasks.length" class="font-sans text-[12px] font-normal text-stone-500 ml-2.5">{{ selectedDayTasks.length }} 組進場</span></div>
-                                        <div class="flex items-center gap-2">
-                                            <button v-if="user" @click="openNewModalOn(selectedDate)" class="w-9 h-9 rounded-full bg-stone-900 text-paper text-lg leading-none flex items-center justify-center active:scale-95" title="在這天排新工項">＋</button>
-                                            <button @click="selectedDate = null" class="w-9 h-9 rounded-full bg-stone-100 text-stone-600 text-sm flex items-center justify-center active:scale-95" title="收起">✕</button>
+                                    <div class="day-track flex items-start" ref="dayTrack" style="transform: translateX(-100%)">
+                                        <div v-for="pd in panelDays" :key="pd.date" class="day-pane w-full shrink-0 px-0.5 pb-4" :class="pd.off === 0 ? 'cur' : ''" :aria-hidden="pd.off !== 0 ? 'true' : null">
+                                <div class="day-panel bg-sheet rounded-[22px] px-4 pt-4 pb-1 shadow-[0_18px_40px_-22px_rgba(43,39,35,0.45)]">
+                                            <div class="flex items-center justify-between">
+                                                <div class="font-serif text-[19px] font-semibold text-stone-900">{{ pd.title.date }}<span class="text-[13px] font-normal text-stone-500 ml-2.5">{{ pd.title.weekday }}</span><span v-if="pd.tasks.length" class="font-sans text-[12px] font-normal text-stone-500 ml-2.5">{{ pd.tasks.length }} 組進場</span></div>
+                                                <div class="flex items-center gap-2">
+                                                    <button v-if="user" @click="openNewModalOn(pd.date)" class="w-9 h-9 rounded-full bg-stone-900 text-paper text-lg leading-none flex items-center justify-center active:scale-95" title="在這天排新工項">＋</button>
+                                                    <button @click="selectedDate = null" class="w-9 h-9 rounded-full bg-stone-100 text-stone-600 text-sm flex items-center justify-center active:scale-95" title="收起">✕</button>
+                                                </div>
+                                            </div>
+
+                                            <div v-if="pd.tasks.length === 0" class="text-center text-stone-500 text-sm py-6">這天沒有排工項</div>
+
+                                            <template v-else>
+                                                <div class="mt-3 relative">
+                                                    <div class="grid grid-cols-7 text-center text-[10px] text-stone-400 tabular-nums mb-1">
+                                                        <div v-for="ws in pd.week" :key="ws" :class="ws === pd.date ? 'text-stone-900 font-bold' : ''">{{ Number(ws.slice(8)) }}</div>
+                                                    </div>
+                                                    <div class="relative">
+                                                        <div class="absolute inset-0 grid grid-cols-7 pointer-events-none">
+                                                            <div v-for="ws in pd.week" :key="'bg'+ws" class="rounded-md" :class="ws === pd.date ? 'bg-stone-100' : ''"></div>
+                                                        </div>
+                                                        <div class="relative grid grid-cols-7 gap-y-[5px] py-1">
+                                                            <div v-for="task in pd.tasks" :key="'span-'+task.id" class="cline h-[5px] rounded-full mx-[3px]"
+                                                                 :class="[getContractorColor(task.contractor), isTaskCompleted(task) ? 'opacity-40' : '']" :style="weekSpanStyle(task, pd.week)"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                <div class="mt-3">
+                                                    <div v-for="task in pd.tasks" :key="'panel-'+task.id" class="border-t border-stone-200 py-4 flex gap-4">
+                                                        <div class="w-11 shrink-0 text-center">
+                                                            <div class="cnum num text-[40px] font-light leading-none" :class="getContractorColor(task.contractor)">{{ workDayIndex(task, pd.date) }}</div>
+                                                            <div class="text-[11px] text-stone-500 mt-2 whitespace-nowrap">共 {{ totalWorkDays(task) }} 天</div>
+                                                        </div>
+                                                        <div class="min-w-0 flex-grow">
+                                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                                <span class="font-serif text-[18px] font-bold text-stone-900 leading-tight">{{ task.contractor || '未指定' }}</span>
+                                                                <span class="font-serif text-[15px] text-stone-800 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
+                                                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ml-auto" :class="getContractorColor(task.contractor)">{{ task.site }}</span>
+                                                                <span v-if="task.isSuspended" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-seal text-sheet">停工</span>
+                                                                <span v-else-if="task.isCompleted" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">已完工</span>
+                                                                <span v-else-if="task.completedDays && task.completedDays.includes(pd.date)" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">當天完工</span>
+                                                            </div>
+                                                            <div class="text-[12px] text-stone-500 mt-0.5 leading-snug">
+                                                                <span v-for="(loc, li) in getLocations(task)" :key="li">{{ li ? '、' : '' }}{{ loc.phase }} {{ loc.building }} {{ loc.floor !== '無' ? loc.floor : '' }}</span>
+                                                            </div>
+                                                            <div class="text-[12px] text-stone-500 tabular-nums mt-0.5">{{ formatDateWithDay(task.startDate) }}<template v-if="task.startDate !== task.endDate"> – {{ formatDateWithDay(task.endDate) }}</template></div>
+
+                                                            <div class="mt-2.5 space-y-1 text-[13px]">
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">施工項目</span><span class="text-stone-800">{{ task.subItems && task.subItems.length ? task.subItems.join('、') : '無' }}</span></div>
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">備註</span><span class="text-stone-800 whitespace-pre-wrap">{{ task.remark || '無' }}</span></div>
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">應辦</span><span class="text-stone-800">{{ task.permits && task.permits.length ? task.permits.join('、') : '無' }}</span></div>
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">管理職</span><span class="text-stone-800">{{ task.managers && task.managers.length ? task.managers.join(' ') : '未指定' }}</span></div>
+                                                                <div v-if="task.isSuspended && task.suspendReason" class="flex"><span class="w-[60px] shrink-0 text-seal">停工原因</span><span class="text-seal">{{ task.suspendReason }}</span></div>
+                                                            </div>
+
+                                                            <div v-if="user" class="flex flex-wrap items-center gap-x-0.5 gap-y-1 mt-3 -ml-1">
+                                                                <template v-if="!isTaskCompleted(task)">
+                                                                    <template v-if="!task.showCompleteOptions">
+                                                                        <button v-if="hasTodayCompleted(task)" @click.stop="toggleTodayComplete(task)" class="panel-btn !px-2.5 text-stone-800">取消當天</button>
+                                                                        <button v-else @click.stop="task.showCompleteOptions = true" class="panel-btn bg-stone-900 text-paper mr-1">已完工</button>
+                                                                        <button @click.stop="toggleSuspendStatus(task)" class="panel-btn !px-2.5 text-seal">停工</button>
+                                                                        <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn !px-2.5 text-stone-800">複製</button>
+                                                                        <button @click.stop="openEditModal(task)" class="panel-btn !px-2.5 text-stone-800">修改</button>
+                                                                        <button @click.stop="confirmDelete(task)" class="panel-btn !px-2.5 text-seal">刪除</button>
+                                                                    </template>
+                                                                    <template v-else>
+                                                                        <button @click.stop="toggleTodayComplete(task)" class="panel-btn bg-stone-900 text-paper mr-1">當天完工</button>
+                                                                        <button @click.stop="toggleCompleteStatus(task)" class="panel-btn bg-stone-900 text-paper mr-1">工項完工</button>
+                                                                        <button @click.stop="task.showCompleteOptions = false" class="panel-btn !px-2.5 text-stone-800">✕</button>
+                                                                    </template>
+                                                                </template>
+                                                                <template v-else>
+                                                                    <button v-if="task.isSuspended && canToggleSuspend(task)" @click.stop="toggleSuspendStatus(task)" class="panel-btn !px-2.5 text-stone-800">取消停工</button>
+                                                                    <button v-else-if="!task.isSuspended && task.isCompleted && canToggleComplete(task)" @click.stop="toggleCompleteStatus(task)" class="panel-btn !px-2.5 text-stone-800">取消完工</button>
+                                                                    <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn !px-2.5 text-stone-800">複製</button>
+                                                                    <button @click.stop="confirmDelete(task)" class="panel-btn !px-2.5 text-seal">刪除</button>
+                                                                </template>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                </div>
                                         </div>
                                     </div>
-
-                                    <div v-if="selectedDayTasks.length === 0" class="text-center text-stone-500 text-sm py-6">這天沒有排工項</div>
-
-                                    <template v-else>
-                                        <div class="mt-3 relative">
-                                            <div class="grid grid-cols-7 text-center text-[10px] text-stone-400 tabular-nums mb-1">
-                                                <div v-for="ws in selectedWeek" :key="ws" :class="ws === selectedDate ? 'text-stone-900 font-bold' : ''">{{ Number(ws.slice(8)) }}</div>
-                                            </div>
-                                            <div class="relative">
-                                                <div class="absolute inset-0 grid grid-cols-7 pointer-events-none">
-                                                    <div v-for="ws in selectedWeek" :key="'bg'+ws" class="rounded-md" :class="ws === selectedDate ? 'bg-stone-100' : ''"></div>
-                                                </div>
-                                                <div class="relative grid grid-cols-7 gap-y-[5px] py-1">
-                                                    <div v-for="task in selectedDayTasks" :key="'span-'+task.id" class="cline h-[5px] rounded-full mx-[3px]"
-                                                         :class="[getContractorColor(task.contractor), isTaskCompleted(task) ? 'opacity-40' : '']" :style="weekSpanStyle(task)"></div>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div class="mt-3">
-                                            <div v-for="task in selectedDayTasks" :key="'panel-'+task.id" class="border-t border-stone-200 py-4 flex gap-4">
-                                                <div class="w-11 shrink-0 text-center">
-                                                    <div class="cnum num text-[40px] font-light leading-none" :class="getContractorColor(task.contractor)">{{ workDayIndex(task, selectedDate) }}</div>
-                                                    <div class="text-[11px] text-stone-500 mt-2 whitespace-nowrap">共 {{ totalWorkDays(task) }} 天</div>
-                                                </div>
-                                                <div class="min-w-0 flex-grow">
-                                                    <div class="flex items-center gap-1.5 flex-wrap">
-                                                        <span class="font-serif text-[18px] font-bold text-stone-900 leading-tight">{{ task.contractor || '未指定' }}</span>
-                                                        <span class="font-serif text-[15px] text-stone-800 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
-                                                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ml-auto" :class="getContractorColor(task.contractor)">{{ task.site }}</span>
-                                                        <span v-if="task.isSuspended" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-seal text-sheet">停工</span>
-                                                        <span v-else-if="task.isCompleted" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">已完工</span>
-                                                        <span v-else-if="task.completedDays && task.completedDays.includes(selectedDate)" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">當天完工</span>
-                                                    </div>
-                                                    <div class="text-[12px] text-stone-500 mt-0.5 leading-snug">
-                                                        <span v-for="(loc, li) in getLocations(task)" :key="li">{{ li ? '、' : '' }}{{ loc.phase }} {{ loc.building }} {{ loc.floor !== '無' ? loc.floor : '' }}</span>
-                                                    </div>
-                                                    <div class="text-[12px] text-stone-500 tabular-nums mt-0.5">{{ formatDateWithDay(task.startDate) }}<template v-if="task.startDate !== task.endDate"> – {{ formatDateWithDay(task.endDate) }}</template></div>
-
-                                                    <div class="mt-2.5 space-y-1 text-[13px]">
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">施工項目</span><span class="text-stone-800">{{ task.subItems && task.subItems.length ? task.subItems.join('、') : '無' }}</span></div>
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">備註</span><span class="text-stone-800 whitespace-pre-wrap">{{ task.remark || '無' }}</span></div>
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">應辦</span><span class="text-stone-800">{{ task.permits && task.permits.length ? task.permits.join('、') : '無' }}</span></div>
-                                                        <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">管理職</span><span class="text-stone-800">{{ task.managers && task.managers.length ? task.managers.join(' ') : '未指定' }}</span></div>
-                                                        <div v-if="task.isSuspended && task.suspendReason" class="flex"><span class="w-[60px] shrink-0 text-seal">停工原因</span><span class="text-seal">{{ task.suspendReason }}</span></div>
-                                                    </div>
-
-                                                    <div v-if="user" class="flex flex-wrap items-center gap-x-0.5 gap-y-1 mt-3 -ml-1">
-                                                        <template v-if="!isTaskCompleted(task)">
-                                                            <template v-if="!task.showCompleteOptions">
-                                                                <button v-if="hasTodayCompleted(task)" @click.stop="toggleTodayComplete(task)" class="panel-btn !px-2.5 text-stone-800">取消當天</button>
-                                                                <button v-else @click.stop="task.showCompleteOptions = true" class="panel-btn bg-stone-900 text-paper mr-1">已完工</button>
-                                                                <button @click.stop="toggleSuspendStatus(task)" class="panel-btn !px-2.5 text-seal">停工</button>
-                                                                <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn !px-2.5 text-stone-800">複製</button>
-                                                                <button @click.stop="openEditModal(task)" class="panel-btn !px-2.5 text-stone-800">修改</button>
-                                                                <button @click.stop="confirmDelete(task)" class="panel-btn !px-2.5 text-seal">刪除</button>
-                                                            </template>
-                                                            <template v-else>
-                                                                <button @click.stop="toggleTodayComplete(task)" class="panel-btn bg-stone-900 text-paper mr-1">當天完工</button>
-                                                                <button @click.stop="toggleCompleteStatus(task)" class="panel-btn bg-stone-900 text-paper mr-1">工項完工</button>
-                                                                <button @click.stop="task.showCompleteOptions = false" class="panel-btn !px-2.5 text-stone-800">✕</button>
-                                                            </template>
-                                                        </template>
-                                                        <template v-else>
-                                                            <button v-if="task.isSuspended && canToggleSuspend(task)" @click.stop="toggleSuspendStatus(task)" class="panel-btn !px-2.5 text-stone-800">取消停工</button>
-                                                            <button v-else-if="!task.isSuspended && task.isCompleted && canToggleComplete(task)" @click.stop="toggleCompleteStatus(task)" class="panel-btn !px-2.5 text-stone-800">取消完工</button>
-                                                            <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn !px-2.5 text-stone-800">複製</button>
-                                                            <button @click.stop="confirmDelete(task)" class="panel-btn !px-2.5 text-seal">刪除</button>
-                                                        </template>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </template>
                                 </div>
                             </template>
                             <div class="border-t border-stone-200"></div>
@@ -732,6 +740,7 @@
                     isAtTopWhenTouchStarted: false,
                     selectedDate: null,
                     tasksReady: false,
+                    panelAnchor: null,
                     suppressClickUntil: 0,
                     now: skyNow(),
                     place: null,
@@ -839,6 +848,19 @@
                         return this.toDateStr(x);
                     });
                 },
+                // 資訊卡左右滑用：前一天、當天、隔天三張卡並排，滑的時候旁邊那張已經畫好
+                panelDays() {
+                    if (!this.selectedDate) return [];
+                    const [y, m, d] = this.selectedDate.split('-').map(Number);
+                    return [-1, 0, 1].map(off => {
+                        const x = new Date(y, m - 1, d + off);
+                        const date = this.toDateStr(x);
+                        const base = new Date(x.getFullYear(), x.getMonth(), x.getDate() - x.getDay());
+                        const week = Array.from({ length: 7 }, (_, i) => this.toDateStr(new Date(base.getFullYear(), base.getMonth(), base.getDate() + i)));
+                        const tasks = this.filteredTasks.filter(t => t.startDate <= date && t.endDate >= date && this.isWorkDayFor(t, date)).sort(this.sortTasksFn);
+                        return { off, date, week, tasks, title: { date: `${x.getMonth() + 1}月${x.getDate()}日`, weekday: `週${this.weekdayLabels[x.getDay()]}` } };
+                    });
+                },
                 panelTitle() {
                     if (!this.selectedDate) return {};
                     const [y, m, d] = this.selectedDate.split('-').map(Number);
@@ -864,6 +886,16 @@
                     return visibleList;
                 }
             },
+            watch: {
+                selectedDate(ds) {
+                    // 點日期時資訊卡跟著那一週；左右滑換日時卡留在原地，不跳到別週
+                    if (!this._swipeShift) this.panelAnchor = ds;
+                    this._swipeShift = false;
+                    if (!ds) return;
+                    const [y, m, d] = ds.split('-').map(Number);
+                    [-1, 0, 1].forEach(off => { const x = new Date(y, m - 1, d + off); this.fetchMonthFromFirebase(x.getFullYear(), x.getMonth()); });
+                }
+            },
             mounted() {
                 window.addEventListener('online', () => this.isOnline = true);
                 window.addEventListener('offline', () => this.isOnline = false);
@@ -882,7 +914,7 @@
                 setInterval(this.tickSky, 60000);
                 document.addEventListener('visibilitychange', this.tickSky);
                 nextTick(() => {
-                    window.bootRing?.attach(this.$refs.calendarViewport);
+                    window.bootRing?.attach(this.$refs.monthNav);
                     document.getElementById('boot')?.classList.add('done');
                     // 天空圖比較吃效能，等月曆先畫出來的下一格再畫
                     requestAnimationFrame(() => requestAnimationFrame(() => this.startSky()));
@@ -1656,84 +1688,84 @@
                     return weeks;
                 },
                 // 資訊卡左右滑：往左滑換隔天、往右滑換前一天；跨週、跨月也可以
+                paneHeight(i) {
+                    const pane = this.$refs.dayTrack?.children[i];
+                    return pane ? pane.offsetHeight : 0;
+                },
+                // 滑完回到平常：高度交給當天那張卡自己決定
+                settleCarousel() {
+                    const track = this.$refs.dayTrack, box = this.$refs.dayCarousel;
+                    if (track) { track.style.transition = 'none'; track.style.transform = 'translateX(-100%)'; }
+                    if (box) { box.style.transition = 'none'; box.style.height = ''; box.classList.add('idle'); }
+                    this._panelSliding = false;
+                },
                 panelSwipeStart(e) {
                     if (e.pointerType === 'mouse' && e.button !== 0) return;
                     if (this._panelSliding || e.target.closest('button, a, input, select, textarea')) return;
-                    this._panelSwipe = { x: e.clientX, y: e.clientY, dx: 0, dir: null, el: e.currentTarget, id: e.pointerId, t: performance.now(), v: 0 };
+                    this._panelSwipe = { x: e.clientX, y: e.clientY, dx: 0, dir: null, id: e.pointerId, t: performance.now(), v: 0 };
                 },
                 panelSwipeMove(e) {
                     const sw = this._panelSwipe;
                     if (!sw || sw.id !== e.pointerId) return;
                     const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+                    const box = this.$refs.dayCarousel, track = this.$refs.dayTrack;
+                    if (!box || !track) return;
                     if (!sw.dir) {
-                        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+                        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
                         sw.dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
                         if (sw.dir === 'y') { this._panelSwipe = null; return; }
-                        try { sw.el.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
-                        sw.el.style.transition = 'none';
-                        sw.el.style.animation = 'none';
+                        try { box.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
+                        sw.W = box.offsetWidth;
+                        track.style.transition = 'none';
+                        box.style.transition = 'none';
+                        box.style.height = box.offsetHeight + 'px';
+                        box.classList.remove('idle');
+                        sw.h = [this.paneHeight(0), this.paneHeight(1), this.paneHeight(2)];
                     }
                     const now = performance.now();
                     sw.v = (dx - sw.dx) / Math.max(now - sw.t, 1);
                     sw.dx = dx; sw.t = now;
-                    // 跟著手指走
-                    sw.el.style.transform = `translateX(${dx}px)`;
+                    if (sw.raf) return;
+                    sw.raf = requestAnimationFrame(() => {
+                        sw.raf = 0;
+                        if (this._panelSwipe !== sw) return;
+                        const p = Math.min(Math.abs(sw.dx) / sw.W, 1);
+                        const target = sw.dx < 0 ? sw.h[2] : sw.h[0];
+                        track.style.transform = `translate3d(${-sw.W + sw.dx}px, 0, 0)`;
+                        box.style.height = (sw.h[1] + (target - sw.h[1]) * p) + 'px';
+                    });
                 },
                 panelSwipeEnd(e) {
                     const sw = this._panelSwipe;
                     this._panelSwipe = null;
                     if (!sw || sw.dir !== 'x' || (e && sw.id !== e.pointerId)) return;
-                    const el = sw.el;
-                    // 滑超過 60px，或快速撥一下，就換日；不然彈回原位
-                    if (Math.abs(sw.dx) < 60 && !(Math.abs(sw.dx) > 20 && Math.abs(sw.v) > 0.5 && Math.sign(sw.v) === Math.sign(sw.dx))) {
-                        el.style.transition = 'transform .22s cubic-bezier(.2, .8, .2, 1)';
-                        el.style.transform = '';
-                        return;
-                    }
-                    this.shiftSelectedDay(sw.dx < 0 ? 1 : -1, el, sw.dx);
-                },
-                // 換日：舊的卡（複製一份）和新的卡一起往同一邊平滑滑過去，像翻頁
-                shiftSelectedDay(step, el, dx = 0) {
-                    if (!this.selectedDate || !el) return;
+                    if (sw.raf) cancelAnimationFrame(sw.raf);
+                    const box = this.$refs.dayCarousel, track = this.$refs.dayTrack;
+                    if (!box || !track) return;
+                    // 滑超過三分之一，或快速撥一下，就換日；不然彈回去
+                    const flick = Math.abs(sw.v) > 0.35 && Math.abs(sw.dx) > 16 && Math.sign(sw.v) === Math.sign(sw.dx);
+                    const step = (Math.abs(sw.dx) > sw.W / 3 || flick) ? (sw.dx < 0 ? 1 : -1) : 0;
+                    // 速度越快動畫越短，接得上手指的速度
+                    const left = Math.abs(step * sw.W + sw.dx);
+                    const ms = step ? Math.round(Math.min(360, Math.max(180, left / Math.max(Math.abs(sw.v), 0.9)))) : 260;
+                    const ease = `${ms}ms cubic-bezier(.25, .9, .3, 1)`;
                     this._panelSliding = true;
-                    const rect = el.getBoundingClientRect();
-                    const view = this.$refs.calendarViewport.getBoundingClientRect();
-                    const W = rect.width + 12;
-                    const frame = document.createElement('div');
-                    frame.style.cssText = `position:fixed;left:${view.left}px;top:${rect.top}px;width:${view.width}px;height:${rect.height}px;overflow:hidden;pointer-events:none;z-index:30`;
-                    const ghost = el.cloneNode(true);
-                    ghost.removeAttribute('id');
-                    ghost.style.cssText = `position:absolute;left:${rect.left - view.left}px;top:0;width:${rect.width}px;margin:0;animation:none;transition:none;transform:translateX(${dx}px)`;
-                    frame.appendChild(ghost);
-                    document.body.appendChild(frame);
-                    el.style.visibility = 'hidden';
+                    track.style.transition = `transform ${ease}`;
+                    box.style.transition = `height ${ease}`;
+                    track.style.transform = `translate3d(${-sw.W - step * sw.W}px, 0, 0)`;
+                    box.style.height = sw.h[1 + step] + 'px';
+                    setTimeout(() => {
+                        if (!step) return this.settleCarousel();
+                        this.shiftSelectedDay(step);
+                    }, ms + 20);
+                },
+                // 換日：三張卡一起往旁邊挪一格，畫面上看起來完全不動
+                shiftSelectedDay(step) {
+                    if (!this.selectedDate) return;
                     const [y, m, d] = this.selectedDate.split('-').map(Number);
-                    const next = new Date(y, m - 1, d + step);
-                    const ny = next.getFullYear(), nm = next.getMonth();
-                    if (ny !== this.currentYear || nm !== this.currentMonth) {
-                        this.currentYear = ny; this.currentMonth = nm;
-                        this.loadSurroundingMonths(ny, nm);
-                    }
-                    this.selectedDate = this.toDateStr(next);
-                    nextTick(() => {
-                        const card = document.getElementById('day-panel');
-                        const done = () => { frame.remove(); this._panelSliding = false; };
-                        if (!card) return done();
-                        // 換到別週時卡會移到那一週下面，捲一下讓它停在原來的高度
-                        const moved = card.getBoundingClientRect().top - rect.top;
-                        if (Math.abs(moved) > 2) window.scrollBy({ top: moved, behavior: 'instant' });
-                        card.style.visibility = '';
-                        card.style.animation = 'none';
-                        card.style.transition = 'none';
-                        card.style.transform = `translateX(${dx + step * W}px)`;
-                        void card.offsetWidth;
-                        const ease = 'transform .32s cubic-bezier(.2, .8, .2, 1)';
-                        card.style.transition = ease;
-                        ghost.style.transition = ease;
-                        card.style.transform = 'translateX(0)';
-                        ghost.style.transform = `translateX(${-step * W}px)`;
-                        setTimeout(() => { done(); card.style.transition = ''; card.style.transform = ''; }, 360);
-                    });
+                    this._swipeShift = true;
+                    this.selectedDate = this.toDateStr(new Date(y, m - 1, d + step));
+                    nextTick(() => this.settleCarousel());
                 },
                 selectDay(day) {
                     if (!day || !day.day || Date.now() < this.suppressClickUntil) return;
@@ -1764,8 +1796,7 @@
                 },
                 workDayIndex(task, dateStr) { return Math.max(1, this.countWorkDays(task, task.startDate, dateStr)); },
                 totalWorkDays(task) { return parseInt(task.days, 10) || Math.max(1, this.countWorkDays(task, task.startDate, task.endDate)); },
-                weekSpanStyle(task) {
-                    const week = this.selectedWeek;
+                weekSpanStyle(task, week = this.selectedWeek) {
                     let s = week.findIndex(ws => ws >= task.startDate);
                     let e = -1;
                     week.forEach((ws, i) => { if (ws <= task.endDate) e = i; });
