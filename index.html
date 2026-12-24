@@ -410,6 +410,8 @@
                 </div>
             </div>
             <a v-if="weather" href="https://opendata.cwa.gov.tw/" target="_blank" rel="noopener" class="self-start px-5 py-3 text-[11px] text-stone-500">天氣資料：中央氣象署（{{ weather.station }}測站、{{ weather.town }}預報）</a>
+            <!-- 資訊卡變短時補在頁面最下面的空白，頁面總高度不變，捲在底部時畫面才不會往下掉 -->
+            <div id="scroll-spacer" class="shrink-0" aria-hidden="true"></div>
         </main>
 
         <button v-if="user" @click="openNewModal" class="fixed bottom-6 right-6 w-14 h-14 bg-stone-900 text-paper rounded-full shadow-[0_12px_24px_-10px_rgba(43,39,35,0.6)] flex items-center justify-center text-3xl font-light z-40 hover:bg-stone-700 hover:scale-105 transition-all"> + </button>
@@ -906,6 +908,7 @@
                 window.addEventListener('touchstart', this.handleGlobalTouchStart, { passive: true });
                 window.addEventListener('touchmove', this.handleGlobalTouchMove, { passive: true });
                 window.addEventListener('wheel', this.handleGlobalWheel, { passive: true });
+                window.addEventListener('scroll', () => this.trimSpacer(), { passive: true });
 
                 onAuthStateChanged(auth, (user) => { this.user = user; });
 
@@ -1692,6 +1695,26 @@
                     return weeks;
                 },
                 // 資訊卡左右滑：往左滑換隔天、往右滑換前一天；跨週、跨月也可以
+                // 卡片區高度改變時，頁面最下面的補白反方向改變，整頁高度不變：
+                // 卡片和上面的月曆都不動，只有卡片下面的東西跟著上下移
+                setCarouselHeight(box, h, transition) {
+                    const sp = document.getElementById('scroll-spacer');
+                    const old = box.offsetHeight;
+                    const cur = sp ? sp.offsetHeight : 0;
+                    if (sp) { sp.style.transition = transition ? `height ${transition}` : 'none'; sp.style.height = Math.max(0, cur + old - h) + 'px'; }
+                    box.style.transition = transition ? `height ${transition}` : 'none';
+                    box.style.height = h + 'px';
+                },
+                // 往上捲之後用不到的補白慢慢拿掉（拿掉的部分在畫面外，看不出來）
+                trimSpacer() {
+                    if (this._panelSwipe || this._panelSliding) return;
+                    const sp = document.getElementById('scroll-spacer');
+                    if (!sp || !sp.offsetHeight) return;
+                    const doc = document.documentElement;
+                    const need = scrollY + innerHeight - (doc.scrollHeight - sp.offsetHeight);
+                    const h = Math.max(0, Math.min(sp.offsetHeight, Math.ceil(need)));
+                    if (h !== sp.offsetHeight) { sp.style.transition = 'none'; sp.style.height = h + 'px'; }
+                },
                 // 資訊卡在 v-for 裡面，ref 會是陣列，直接找畫面上那一張
                 carouselEl() { return document.getElementById('day-panel'); },
                 paneHeight(i) {
@@ -1756,7 +1779,7 @@
                         const target = sw.dx < 0 ? sw.h[2] : sw.h[0];
                         track.style.transform = `translate3d(${-sw.W + sw.dx}px, 0, 0)`;
                         // 高度跟著滑的距離慢慢變成下一張卡的高度，下面的月曆跟著平滑上下移
-                        box.style.height = (sw.h[1] + (target - sw.h[1]) * p) + 'px';
+                        this.setCarouselHeight(box, sw.h[1] + (target - sw.h[1]) * p);
                     });
                 },
                 panelSwipeEnd(e) {
@@ -1775,9 +1798,8 @@
                     const ease = `${ms}ms cubic-bezier(.25, .9, .3, 1)`;
                     this._panelSliding = true;
                     track.style.transition = `transform ${ease}`;
-                    box.style.transition = `height ${ease}`;
                     track.style.transform = `translate3d(${-sw.W - step * sw.W}px, 0, 0)`;
-                    box.style.height = sw.h[1 + step] + 'px';
+                    this.setCarouselHeight(box, sw.h[1 + step], ease);
                     setTimeout(() => {
                         if (!step) return this.settleCarousel();
                         this.shiftSelectedDay(step);
