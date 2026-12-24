@@ -313,7 +313,7 @@
 
                                 <div v-if="mIndex === 1 && selectedDate && week.some(d => d.dateStr === panelAnchor)"
                                      class="day-carousel idle relative overflow-hidden cursor-default" id="day-panel"
-                                     @touchstart.stop @mousedown.stop
+                                     @touchstart.stop="panelTouchStart" @touchmove="panelTouchMove" @mousedown.stop
                                      @pointerdown="panelSwipeStart" @pointermove="panelSwipeMove" @pointerup="panelSwipeEnd" @pointercancel="panelSwipeEnd">
                                     <div class="day-track flex items-start" style="transform: translateX(-100%)">
                                         <div v-for="pd in panelDays" :key="pd.date" class="day-pane w-full shrink-0 px-0.5 pb-4" :class="pd.off === 0 ? 'cur' : ''" :aria-hidden="pd.off !== 0 ? 'true' : null">
@@ -1705,6 +1705,22 @@
                     // 換日後高度不縮回去（最少保持滑之前的高度），只有卡更長時才長高
                     if (box) { box.style.transition = 'none'; box.style.minHeight = box.offsetHeight + 'px'; box.style.height = ''; box.classList.add('idle'); }
                     this._panelSliding = false;
+                },
+                // iPhone 上左右滑時頁面也會跟著上下捲，看起來像月曆在跳；判定是左右滑就把上下捲擋掉
+                panelTouchStart(e) {
+                    const t = e.touches[0];
+                    this._panelTouch = { x: t.clientX, y: t.clientY, dir: null };
+                },
+                panelTouchMove(e) {
+                    const pt = this._panelTouch;
+                    if (!pt || e.touches.length > 1) return;
+                    const t = e.touches[0];
+                    if (!pt.dir) {
+                        const dx = Math.abs(t.clientX - pt.x), dy = Math.abs(t.clientY - pt.y);
+                        if (dx < 3 && dy < 3) return;
+                        pt.dir = dx > dy ? 'x' : 'y';
+                    }
+                    if (pt.dir === 'x' && e.cancelable) e.preventDefault();
                 },
                 panelSwipeStart(e) {
                     if (e.pointerType === 'mouse' && e.button !== 0) return;
