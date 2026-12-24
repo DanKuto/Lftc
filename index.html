@@ -1698,7 +1698,8 @@
                 settleCarousel() {
                     const box = this.carouselEl(), track = box?.querySelector('.day-track');
                     if (track) { track.style.transition = 'none'; track.style.transform = 'translateX(-100%)'; }
-                    if (box) { box.style.transition = 'none'; box.style.height = ''; box.classList.add('idle'); }
+                    // 換日後高度不縮回去（最少保持滑之前的高度），只有卡更長時才長高
+                    if (box) { box.style.transition = 'none'; box.style.minHeight = box.offsetHeight + 'px'; box.style.height = ''; box.classList.add('idle'); }
                     this._panelSliding = false;
                 },
                 panelSwipeStart(e) {
@@ -1720,7 +1721,8 @@
                         sw.W = box.offsetWidth;
                         track.style.transition = 'none';
                         box.style.transition = 'none';
-                        box.style.height = box.offsetHeight + 'px';
+                        sw.base = box.offsetHeight;
+                        box.style.height = sw.base + 'px';
                         box.classList.remove('idle');
                         sw.h = [this.paneHeight(0), this.paneHeight(1), this.paneHeight(2)];
                     }
@@ -1734,7 +1736,8 @@
                         const p = Math.min(Math.abs(sw.dx) / sw.W, 1);
                         const target = sw.dx < 0 ? sw.h[2] : sw.h[0];
                         track.style.transform = `translate3d(${-sw.W + sw.dx}px, 0, 0)`;
-                        box.style.height = (sw.h[1] + (target - sw.h[1]) * p) + 'px';
+                        // 只會變高、不會變矮：下一張卡比較短時下面留空，月曆不會往上跳
+                        box.style.height = Math.max(sw.base, sw.h[1] + (target - sw.h[1]) * p) + 'px';
                     });
                 },
                 panelSwipeEnd(e) {
@@ -1755,7 +1758,7 @@
                     track.style.transition = `transform ${ease}`;
                     box.style.transition = `height ${ease}`;
                     track.style.transform = `translate3d(${-sw.W - step * sw.W}px, 0, 0)`;
-                    box.style.height = sw.h[1 + step] + 'px';
+                    box.style.height = Math.max(sw.base, sw.h[1 + step]) + 'px';
                     setTimeout(() => {
                         if (!step) return this.settleCarousel();
                         this.shiftSelectedDay(step);
