@@ -1702,8 +1702,7 @@
                 settleCarousel() {
                     const box = this.carouselEl(), track = box?.querySelector('.day-track');
                     if (track) { track.style.transition = 'none'; track.style.transform = 'translateX(-100%)'; }
-                    // 換日後高度不縮回去（最少保持滑之前的高度），只有卡更長時才長高
-                    if (box) { box.style.transition = 'none'; box.style.minHeight = box.offsetHeight + 'px'; box.style.height = ''; box.classList.add('idle'); }
+                    if (box) { box.style.transition = 'none'; box.style.height = ''; box.classList.add('idle'); }
                     this._panelSliding = false;
                 },
                 // iPhone 上左右滑時頁面也會跟著上下捲，看起來像月曆在跳；判定是左右滑就把上下捲擋掉
@@ -1756,8 +1755,8 @@
                         const p = Math.min(Math.abs(sw.dx) / sw.W, 1);
                         const target = sw.dx < 0 ? sw.h[2] : sw.h[0];
                         track.style.transform = `translate3d(${-sw.W + sw.dx}px, 0, 0)`;
-                        // 只會變高、不會變矮：下一張卡比較短時下面留空，月曆不會往上跳
-                        box.style.height = Math.max(sw.base, sw.h[1] + (target - sw.h[1]) * p) + 'px';
+                        // 高度跟著滑的距離慢慢變成下一張卡的高度，下面的月曆跟著平滑上下移
+                        box.style.height = (sw.h[1] + (target - sw.h[1]) * p) + 'px';
                     });
                 },
                 panelSwipeEnd(e) {
@@ -1778,7 +1777,7 @@
                     track.style.transition = `transform ${ease}`;
                     box.style.transition = `height ${ease}`;
                     track.style.transform = `translate3d(${-sw.W - step * sw.W}px, 0, 0)`;
-                    box.style.height = Math.max(sw.base, sw.h[1 + step]) + 'px';
+                    box.style.height = sw.h[1 + step] + 'px';
                     setTimeout(() => {
                         if (!step) return this.settleCarousel();
                         this.shiftSelectedDay(step);
