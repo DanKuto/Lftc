@@ -889,7 +889,11 @@
             watch: {
                 selectedDate(ds) {
                     // 點日期時資訊卡跟著那一週；左右滑換日時卡留在原地，不跳到別週
-                    if (!this._swipeShift) this.panelAnchor = ds;
+                    if (!this._swipeShift) {
+                        this.panelAnchor = ds;
+                        // 點了別天就重新照那天的卡決定高度
+                        nextTick(() => { const box = this.carouselEl(); if (box) box.style.minHeight = ''; });
+                    }
                     this._swipeShift = false;
                     if (!ds) return;
                     const [y, m, d] = ds.split('-').map(Number);
