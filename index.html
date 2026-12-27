@@ -32,6 +32,7 @@
     <link rel="modulepreload" href="sky.js">
     <link rel="modulepreload" href="sky-scene.js">
     <link rel="modulepreload" href="holidays.js">
+    <link rel="modulepreload" href="order.js">
     <meta name="theme-color" content="#f8f4ec" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#36322e" media="(prefers-color-scheme: dark)">
     <style>
@@ -90,6 +91,16 @@
         .day-carousel.moved { animation: none; z-index: 30; }
         @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
         .touch-pan-y { touch-action: pan-y; }
+        /* 資訊卡工項右上角的兩條小橫線：按住上下拖動換順序 */
+        .drag-handle { position: absolute; top: 5px; right: -13px; width: 44px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+        .drag-handle i { width: 18px; height: 2px; border-radius: 2px; background: rgb(var(--stone-400)); transition: background-color .15s; }
+        .drag-handle:hover i, .dragging .drag-handle i { background: rgb(var(--stone-900)); }
+        .reordering { user-select: none; -webkit-user-select: none; }
+        .reordering .day-item { transition: transform .22s cubic-bezier(.25, .9, .3, 1); }
+        .reordering .day-item.dragging { z-index: 5; transition: box-shadow .18s; background: rgb(var(--sheet)); border-color: transparent; border-radius: 14px; box-shadow: 0 0 0 8px rgb(var(--sheet)), 0 14px 34px 4px rgba(43, 39, 35, .3); }
+        .reordering .day-item.dragging .drag-handle { cursor: grabbing; }
+        .reordering .day-item.dragging.landing { transition: transform .2s cubic-bezier(.25, .9, .3, 1), box-shadow .2s; box-shadow: 0 0 0 0 rgb(var(--sheet)), 0 0 0 0 rgba(43, 39, 35, 0); }
+        @media (prefers-reduced-motion: reduce) { .reordering .day-item, .reordering .day-item.dragging.landing { transition: none; } }
         /* 開頭：月曆馬上出現，工項讀好之前月曆中間轉一個朱印圈（朱紅弧線帶一枚「工」字小方印），讀好就縮小淡出、工項淡入 */
         #boot { position: fixed; inset: 0; z-index: 100; background: rgb(var(--paper)); transition: opacity .25s ease, visibility .25s; }
         #boot.done { opacity: 0; visibility: hidden; }
@@ -297,11 +308,11 @@
                                                     <!-- 透明的日期只用來取得寬度，讓名稱的中心對準上面的日期 -->
                                                     <span class="daynum num text-[18px] text-transparent"><span aria-hidden="true">{{ day.day }}</span><span class="absolute left-1/2 top-0 -translate-x-1/2 font-sans text-[11px] leading-[17px] tracking-[-0.03em] font-medium text-seal whitespace-nowrap">{{ day.holiday }}</span></span>
                                                 </div>
-                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" class="trk absolute left-[2px] -right-1 top-0 h-[17px] flex items-center gap-[2px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
+                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" :data-flip="day.tracks[n-1].task.id + '|' + day.dateStr" class="trk absolute left-[2px] -right-1 top-0 h-[17px] flex items-center gap-[2px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
                                                      :class="day.tracks[n-1].isDone ? 'text-stone-400' : 'text-stone-800'">
                                                     <span class="cline w-[6px] h-[6px] rounded-full shrink-0" :class="[getContractorColor(day.tracks[n-1].task.contractor), day.tracks[n-1].isDone ? 'opacity-60' : '']"></span>{{ day.tracks[n-1].task.contractor || '未指定' }}
                                                 </div>
-                                                <div v-else-if="day.tracks[n-1]"
+                                                <div v-else-if="day.tracks[n-1]" :data-flip="day.tracks[n-1].task.id + '|' + day.dateStr"
                                                      class="trk text-[11px] leading-none whitespace-nowrap absolute top-0 bottom-[3px] flex items-center z-10 pointer-events-none"
                                                      :class="[day.tracks[n-1]._calendarClasses, day.tracks[n-1].isTextVisible ? '!z-20' : '']">
                                                     <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden whitespace-nowrap shrink-0 font-bold leading-[17px]"
@@ -337,7 +348,7 @@
                                                         <div v-for="ws in pd.week" :key="'bg'+ws" class="rounded-md" :class="ws === pd.date ? 'bg-stone-100' : ''"></div>
                                                     </div>
                                                     <div class="relative grid grid-cols-7 gap-y-[5px] py-1 min-h-[13px]">
-                                                        <div v-for="task in pd.tasks" :key="'span-'+task.id" class="cline h-[5px] rounded-full mx-[3px]"
+                                                        <div v-for="task in pd.tasks" :key="'span-'+task.id" :data-flip="'span|' + task.id + '|' + pd.date" class="cline h-[5px] rounded-full mx-[3px]"
                                                              :class="[getContractorColor(task.contractor), isTaskCompleted(task) ? 'opacity-40' : '']" :style="weekSpanStyle(task, pd.week)"></div>
                                                     </div>
                                                 </div>
@@ -347,13 +358,17 @@
 
                                             <template v-else>
                                                 <div class="mt-3">
-                                                    <div v-for="task in pd.tasks" :key="'panel-'+task.id" class="border-t border-stone-200 py-4 flex gap-4">
+                                                    <div v-for="task in pd.tasks" :key="'panel-'+task.id" :data-flip="'item|' + task.id + '|' + pd.date" class="day-item relative border-t border-stone-200 py-4 flex gap-4">
+                                                        <button v-if="user && pd.tasks.length > 1" type="button" class="drag-handle" title="按住上下拖動換順序" :aria-label="`${task.contractor || '未指定'}：按住上下拖動換順序，也可以按鍵盤上下鍵`"
+                                                                @pointerdown="reorderStart($event, task, pd)" @pointermove="reorderMove" @pointerup="reorderEnd($event, true)" @pointercancel="reorderEnd($event, false)"
+                                                                @mousedown.prevent @touchmove.stop.prevent @contextmenu.prevent
+                                                                @keydown.up.prevent="nudgeTask($event, task, pd, -1)" @keydown.down.prevent="nudgeTask($event, task, pd, 1)"><i></i><i></i></button>
                                                         <div class="w-11 shrink-0 text-center">
                                                             <div class="cnum num text-[40px] font-light leading-none" :class="getContractorColor(task.contractor)">{{ workDayIndex(task, pd.date) }}</div>
                                                             <div class="text-[11px] text-stone-500 mt-2 whitespace-nowrap">共 {{ totalWorkDays(task) }} 天</div>
                                                         </div>
                                                         <div class="min-w-0 flex-grow">
-                                                            <div class="flex items-center gap-1.5 flex-wrap">
+                                                            <div class="flex items-center gap-1.5 flex-wrap" :class="user && pd.tasks.length > 1 ? 'pr-7' : ''">
                                                                 <span class="font-serif text-[18px] font-bold text-stone-900 leading-tight">{{ task.contractor || '未指定' }}</span>
                                                                 <span class="font-serif text-[15px] text-stone-800 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
                                                                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ml-auto" :class="getContractorColor(task.contractor)">{{ task.site }}</span>
@@ -622,6 +637,7 @@
         import { skyState, fetchWeather, locate, TAIWAN } from './sky.js';
         import { mountSky, STAGES } from './sky-scene.js';
         import { holidayName } from './holidays.js';
+        import { compareTasks, keyBeside, placeInTracks } from './order.js';
 
         const pageColor = () => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().split(/\s+/).map(Number);
 
@@ -1025,14 +1041,7 @@
                     };
                     await this.saveSettings(next);
                 },
-                sortTasksFn(a, b) {
-                    if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
-                    let daysA = parseInt(a.days) || 1;
-                    let daysB = parseInt(b.days) || 1;
-                    if (daysA !== daysB) return daysB - daysA;
-                    let cA = a.contractor || ''; let cB = b.contractor || '';
-                    return cA.localeCompare(cB);
-                },
+                sortTasksFn(a, b) { return compareTasks(a, b); },
                 formatContractorName(name) {
                     if (!name) return '未指定';
                     let str = name.trim();
@@ -1164,19 +1173,19 @@
 
                     // 放假日的名稱佔第一層；工項每週各自往上排，遇到放假日就從第二層開始
                     let trackUsage = Array.from({ length: 31 }, (_, i) => holidayName(dateOf(i + 1)) ? { 0: 'holiday' } : {});
+                    const segments = [];
                     monthTasks.forEach(task => {
                         const last = Math.min(daysInMonth, dayInMonth(task.endDate));
                         for (let start = Math.max(1, dayInMonth(task.startDate)), end; start <= last; start = end + 1) {
                             end = Math.min(last, start + 6 - weekday(start));
                             const workDays = [];
                             for (let day = start; day <= end; day++) {
-                                if ((weekday(day) !== 6 || task.includeSaturday) && (weekday(day) !== 0 || task.includeSunday)) workDays.push(day);
+                                if ((weekday(day) !== 6 || task.includeSaturday) && (weekday(day) !== 0 || task.includeSunday)) workDays.push(day - 1);
                             }
-                            let track = 0;
-                            while (workDays.some(day => trackUsage[day - 1][track] !== undefined)) track++;
-                            workDays.forEach(day => { trackUsage[day - 1][track] = task.id; });
+                            segments.push({ id: task.id, moved: !!task.sortKey, days: workDays });
                         }
                     });
+                    placeInTracks(segments, trackUsage);
 
                     let days = [];
                     for (let i = 0; i < firstDay; i++) days.push({ day: null, dateStr: null, tracks: {}, maxTrack: -1 });
@@ -1614,6 +1623,11 @@
                     };
                     try {
                         const original = this.editingTaskId ? this.allTasksFlat.find(t => t.id === this.editingTaskId) : null;
+                        // 拖過的順序：改了開始日就回到自動排，換工地要跟著搬過去
+                        if (original?.sortKey) {
+                            if (original.startDate !== formattedData.startDate) formattedData.sortKey = null;
+                            else if (original.site !== formattedData.site) formattedData.sortKey = { ...original.sortKey };
+                        }
                         if (original && original.site === formattedData.site) {
                             await updateDoc(taskRef(original), formattedData);
                             this.updateLocalCache(original.id, formattedData);
@@ -1748,7 +1762,7 @@
                 },
                 panelSwipeStart(e) {
                     if (e.pointerType === 'mouse' && e.button !== 0) return;
-                    if (this._panelSliding || e.target.closest('button, a, input, select, textarea')) return;
+                    if (this._panelSliding || this._reorder || e.target.closest('button, a, input, select, textarea')) return;
                     this._panelSwipe = { x: e.clientX, y: e.clientY, dx: 0, dir: null, id: e.pointerId, t: performance.now(), v: 0 };
                 },
                 panelSwipeMove(e) {
@@ -1806,6 +1820,114 @@
                         if (!step) return this.settleCarousel();
                         this.shiftSelectedDay(step);
                     }, ms + 20);
+                },
+                // 按住工項右上角的兩條小橫線上下拖：拖的那項跟著手指，經過的工項讓位，放開才存
+                reorderStart(e, task, pd) {
+                    if (!this.user || this._reorder || this._panelSliding || this._panelSwipe || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                    const item = e.currentTarget.closest('.day-item'), list = item.parentElement, els = [...list.children];
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
+                    const from = els.indexOf(item);
+                    this._reorder = { id: e.pointerId, task, tasks: [...pd.tasks], item, list, els, from, to: from, tops: els.map(el => el.offsetTop), heights: els.map(el => el.offsetHeight), y0: e.clientY, y: e.clientY, scroll0: scrollY };
+                    list.classList.add('reordering');
+                    item.classList.add('dragging');
+                    this.reorderFrame();
+                },
+                reorderMove(e) {
+                    const r = this._reorder;
+                    if (r && r.id === e.pointerId) r.y = e.clientY;
+                },
+                reorderFrame() {
+                    const r = this._reorder;
+                    if (!r || r.landing) return;
+                    if (!r.item.isConnected) { this._reorder = null; return; }
+                    const { tops, heights, from } = r, end = tops.length - 1;
+                    const min = tops[0] - tops[from], max = tops[end] + heights[end] - tops[from] - heights[from];
+                    const wanted = () => r.y - r.y0 + scrollY - r.scroll0;
+                    // 拖到畫面上下邊緣時頁面跟著捲，工項多的時候才拖得到
+                    const edge = 90, up = edge - r.y, down = r.y - (innerHeight - edge);
+                    if (up > 0 && r.y < r.y0 - 8 && wanted() > min) window.scrollBy({ top: -Math.min(14, 1 + up / 6), behavior: 'instant' });
+                    else if (down > 0 && r.y > r.y0 + 8 && wanted() < max) window.scrollBy({ top: Math.min(14, 1 + down / 6), behavior: 'instant' });
+                    const dy = Math.max(min, Math.min(max, wanted()));
+                    const top = tops[from] + dy, bottom = top + heights[from];
+                    r.item.style.transform = `translate3d(0, ${dy}px, 0)`;
+                    r.to = from;
+                    r.els.forEach((el, i) => {
+                        const middle = tops[i] + heights[i] / 2;
+                        let shift = 0;
+                        if (i > from && bottom > middle) { shift = -heights[from]; r.to = i; }
+                        if (i < from && top < middle) { shift = heights[from]; r.to = Math.min(r.to, i); }
+                        if (i !== from) el.style.transform = shift ? `translateY(${shift}px)` : '';
+                    });
+                    r.raf = requestAnimationFrame(this.reorderFrame);
+                },
+                reorderEnd(e, keep) {
+                    const r = this._reorder;
+                    if (!r || r.id !== e.pointerId || r.landing) return;
+                    cancelAnimationFrame(r.raf);
+                    if (keep) { r.y = e.clientY; this.reorderFrame(); cancelAnimationFrame(r.raf); }
+                    r.landing = true;
+                    if (!keep) { r.to = r.from; r.els.forEach(el => { if (el !== r.item) el.style.transform = ''; }); }
+                    const { from, to, heights } = r;
+                    const sum = list => list.reduce((total, h) => total + h, 0);
+                    r.item.classList.add('landing');
+                    r.item.style.transform = `translate3d(0, ${to > from ? sum(heights.slice(from + 1, to + 1)) : -sum(heights.slice(to, from))}px, 0)`;
+                    // 落定後才真的換資料；畫面上的位置已經一樣，所以不會跳
+                    setTimeout(() => {
+                        const clean = () => {
+                            r.list.classList.remove('reordering');
+                            r.item.classList.remove('dragging', 'landing');
+                            r.els.forEach(el => { el.style.transform = ''; });
+                            this._reorder = null;
+                        };
+                        if (to === from) clean();
+                        else this.saveOrder(r.task, r.tasks[to], to > from, clean);
+                    }, 210);
+                },
+                nudgeTask(e, task, pd, step) {
+                    const neighbor = pd.tasks[pd.tasks.findIndex(t => t.id === task.id) + step], handle = e.currentTarget;
+                    if (!neighbor || this._reorder || this._panelSliding) return;
+                    this.saveOrder(task, neighbor, step > 0, () => handle.focus({ preventScroll: true }));
+                },
+                // 順序存在工項自己的資料裡，所以連續幾天的工項每一天都跟著換
+                async saveOrder(task, neighbor, below, afterRender) {
+                    const previous = task.sortKey || null, sortKey = keyBeside(this.allTasksFlat, task, neighbor, below);
+                    this.flipOrder(() => this.updateLocalCache(task.id, { sortKey }), afterRender);
+                    try { await updateDoc(taskRef(task), { sortKey }); }
+                    catch (e) {
+                        this.flipOrder(() => this.updateLocalCache(task.id, { sortKey: previous }));
+                        alert('順序沒有存成功，已經換回原來的樣子。請檢查網路，或重新登入再試。');
+                    }
+                },
+                // 換順序時月曆色條、工項從舊位置滑到新位置；月曆列高變了就讓整頁捲同樣距離，資訊卡在畫面上不動
+                async flipOrder(change, afterRender) {
+                    const pane = this.$refs.swipeContainer?.children[1];
+                    const measure = () => {
+                        const found = new Map();
+                        pane?.querySelectorAll('.wk-row').forEach((el, i) => found.set('row' + i, el));
+                        if (this.carouselEl()) found.set('card', this.carouselEl());
+                        pane?.querySelectorAll('[data-flip]').forEach(el => found.set(el.dataset.flip, el));
+                        return new Map([...found].map(([key, el]) => [key, { el, top: el.getBoundingClientRect().top }]));
+                    };
+                    const before = measure();
+                    change();
+                    await nextTick();
+                    afterRender?.();
+                    const card = this.carouselEl(), oldCard = before.get('card');
+                    const shift = card && oldCard ? card.getBoundingClientRect().top - oldCard.top : 0;
+                    if (Math.abs(shift) >= 1) {
+                        const sp = document.getElementById('scroll-spacer');
+                        const room = document.documentElement.scrollHeight - innerHeight - scrollY;
+                        if (sp && shift > room) { sp.style.transition = 'none'; sp.style.height = (sp.offsetHeight + shift - room) + 'px'; }
+                        window.scrollTo({ top: scrollY + shift, behavior: 'instant' });
+                    }
+                    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                    const now = measure(), moved = new Map();
+                    now.forEach(({ el, top }, key) => { if (before.has(key)) moved.set(el, before.get(key).top - top); });
+                    moved.forEach((dy, el) => {
+                        const holder = el.dataset.flip && el.closest('.wk-row, #day-panel');
+                        const own = dy - (moved.get(holder) || 0);
+                        if (Math.abs(own) >= 1) el.animate([{ transform: `translateY(${own}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: 'cubic-bezier(.25, .9, .3, 1)' });
+                    });
                 },
                 // 換日：三張卡一起往旁邊挪一格，畫面上看起來完全不動
                 // 滑到別週：卡片移到那一週底下（卡片在畫面上不動，月曆列滑過去）；滑到別月：月曆翻到那個月
