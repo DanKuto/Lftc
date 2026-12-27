@@ -26,7 +26,10 @@ node order.test.mjs >/dev/null || bad "order.js 的測試沒過（node order.tes
 node cwa.test.mjs >/dev/null || bad "cwa.mjs 的測試沒過（node cwa.test.mjs）"
 node --check api/weather.mjs || bad "api/weather.mjs 有語法錯誤"
 grep -rqE "CWA-[0-9A-F]{8}-" --include=*.js --include=*.mjs --include=*.html --include=*.md . && bad "氣象署授權碼不能寫在檔案裡，只能放 Vercel 環境變數 CWA_API_KEY"
-[ "$(git show origin/main:index.html | sed -n '/exportExcel() {/,/isTaskCompleted(task)/p')" = "$(sed -n '/exportExcel() {/,/isTaskCompleted(task)/p' index.html)" ] || bad "匯出 Excel 的程式和正式版 main 不一樣"
+# 每天裡的排序在 order.js 的 exportOrder，由 order.test.mjs 檢查；其他部分（版面、內容）要跟正式版一樣
+excel() { sed -n '/exportExcel() {/,/isTaskCompleted(task)/p' | sed '/將每天的項目/,/let dObj/d'; }
+[ "$(git show origin/main:index.html | excel)" = "$(excel < index.html)" ] || bad "匯出 Excel 的程式和正式版 main 不一樣"
+grep -q "tasksOnDay.sort(exportOrder(tasksOnDay))" index.html || bad "匯出 Excel 每天的排序要用 order.js 的 exportOrder"
 grep -q "cdn.tailwindcss.com" index.html && bad "不要再用 Tailwind CDN（會在手機上即時編譯、拖慢開頁），樣式用 tailwind.css"
 css=$(mktemp)
 if npx --yes tailwindcss@3.4.19 -c tailwind.config.cjs -i tailwind.input.css -o "$css" --minify >/dev/null 2>&1; then
