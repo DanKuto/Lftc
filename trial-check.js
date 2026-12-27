@@ -63,3 +63,13 @@ export async function selfTest() {
     sessionStorage.trialSaved = saved;
     log(`${bad ? '✗ 有 ' + bad + ' 項不對' : '✓ 全部通過'}：拖 ${n} 次，最大單格移動 ${worstJump}px，資訊卡最多移動 ${worstCard}px，存下的順序 ${saved}`);
 }
+
+// ?selftest=hold：拖到一半停住，看拿起來的樣子
+export async function holdDrag() {
+    await wait(1500); await openDay(30);
+    const el = items()[0], handle = el.querySelector('.drag-handle');
+    el.scrollIntoView({ block: 'center', behavior: 'instant' }); await wait(100);
+    const y = handle.getBoundingClientRect().top + 22;
+    fire(handle, 'pointerdown', y); await frame();
+    for (let i = 1; i <= 20; i++) { fire(handle, 'pointermove', y + i * 8); await frame(); }
+}

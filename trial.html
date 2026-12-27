@@ -2044,7 +2044,7 @@
     <script type="module">
         import { resetTrial } from './trial-firebase.js';
         document.getElementById('trial-reset').onclick = () => { resetTrial(); location.reload(); };
-        if (new URLSearchParams(location.search).has('selftest')) { resetTrial(); document.getElementById('trial-bar').remove(); (await import('./trial-check.js')).selfTest(); }
+        if (new URLSearchParams(location.search).has('selftest')) { resetTrial(); document.getElementById('trial-bar').remove(); const t = await import('./trial-check.js'); new URLSearchParams(location.search).get('selftest') === 'hold' ? t.holdDrag() : t.selfTest(); }
     </script>
 </body>
 </html>
