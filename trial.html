@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <script>if (location.hostname === 'dankuto.github.io') location.replace('https://lftc-three.vercel.app/' + location.search);</script>
+    <script>if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.classList.add('theme-dark');</script>
+    <meta charset="UTF-8">
+    <script>/* 量載入速度用：網址加 ?perf=1，開頁 8 秒後蓋一層文字報告（平常不會出現） */
+    if (/[?&]perf=1/.test(location.search)) {
+        const longTasks = []; try { new PerformanceObserver(list => longTasks.push(...list.getEntries())).observe({ type: 'longtask', buffered: true }); } catch (e) {}
+        addEventListener('load', () => setTimeout(() => {
+            const ms = v => Math.round(v), nav = performance.getEntriesByType('navigation')[0];
+            const lines = [`html done ${ms(nav.responseEnd)}  DOMContentLoaded ${ms(nav.domContentLoadedEventEnd)}  load ${ms(nav.loadEventEnd)}`,
+                ...performance.getEntriesByType('paint').map(e => `${e.name} ${ms(e.startTime)}`),
+                ...performance.getEntriesByType('mark').map(e => `MARK ${e.name} ${ms(e.startTime)}`),
+                `long tasks ${longTasks.length}, total ${ms(longTasks.reduce((s, e) => s + e.duration, 0))}ms, biggest ${ms(Math.max(0, ...longTasks.map(e => e.duration)))}ms: ` + longTasks.map(e => `${ms(e.startTime)}+${ms(e.duration)}`).join(' '),
+                ...performance.getEntriesByType('resource').map(e => `${ms(e.startTime)}-${ms(e.responseEnd)} ${Math.round(e.transferSize / 1024)}KB/${Math.round(e.decodedBodySize / 1024)}KB ${e.name.replace(/^https?:\/\//, '').slice(0, 80)}`)];
+            const pre = Object.assign(document.createElement('pre'), { id: 'perf', textContent: lines.join('\n') });
+            pre.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;background:#fff;color:#000;font:11px/1.4 monospace;padding:8px;white-space:pre-wrap;margin:0';
+            document.body.append(pre);
+        }, 8000));
+    }</script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>試用頁｜工程執行紀錄系統 v51.0</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- 字型表很大（約 900 KB），改成不擋畫面：先用系統字，下載好再換上 -->
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@200;400;500;600&family=Noto+Serif+TC:wght@400;600;700&family=Noto+Sans+TC:wght@300;400;500;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/vue@3.5.48/dist/vue.esm-browser.prod.js">
+    <link rel="modulepreload" href="sky.js">
+    <link rel="modulepreload" href="sky-scene.js">
+    <link rel="modulepreload" href="holidays.js">
+    <link rel="modulepreload" href="order.js">
+    <meta name="theme-color" content="#f8f4ec" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#36322e" media="(prefers-color-scheme: dark)">
+    <style>
+        :root { color-scheme: light dark; --paper: 248 244 236; --sheet: 255 253 248; --seal: 181 69 45; --stone-50: 250 247 240; --stone-100: 241 235 223; --stone-200: 233 226 213; --stone-300: 207 198 183; --stone-400: 138 129 117; --stone-500: 117 108 96; --stone-600: 92 84 74; --stone-700: 69 63 56; --stone-800: 51 46 41; --stone-900: 43 39 35; }
+        /* 深色模式：暖深灰，不要全黑（Dan 2026-12-22）。網址加 ?theme=dark 可在淺色裝置上看深色（測試用） */
+        @media (prefers-color-scheme: dark) { :root { --paper: 54 50 46; --sheet: 66 61 56; --seal: 236 138 114; --stone-50: 60 56 52; --stone-100: 74 69 64; --stone-200: 87 81 75; --stone-300: 112 105 97; --stone-400: 163 154 142; --stone-500: 181 172 160; --stone-600: 200 192 180; --stone-700: 218 210 199; --stone-800: 232 225 215; --stone-900: 245 239 229; } }
+        :root.theme-dark { color-scheme: dark; --paper: 54 50 46; --sheet: 66 61 56; --seal: 236 138 114; --stone-50: 60 56 52; --stone-100: 74 69 64; --stone-200: 87 81 75; --stone-300: 112 105 97; --stone-400: 163 154 142; --stone-500: 181 172 160; --stone-600: 200 192 180; --stone-700: 218 210 199; --stone-800: 232 225 215; --stone-900: 245 239 229; }
+        /* 包商顏色：資料庫存的是 Tailwind class，顯示時換成淡底＋同色系深字 */
+        .cbg-red-500 { --pale: #f0cdc6; --deep: #8c3224; }
+        .cbg-rose-500 { --pale: #f0cfd6; --deep: #8a3350; }
+        .cbg-pink-400 { --pale: #f5dae5; --deep: #8f3f68; }
+        .cbg-orange-400 { --pale: #f3d9be; --deep: #85481a; }
+        .cbg-yellow-600 { --pale: #e6d8b4; --deep: #6a5318; }
+        .cbg-yellow-400 { --pale: #f2e3ac; --deep: #6f5610; }
+        .cbg-lime-500 { --pale: #e0e8bd; --deep: #55601c; }
+        .cbg-green-700 { --pale: #cfe0cc; --deep: #33593a; }
+        .cbg-teal-500 { --pale: #c8e2d9; --deep: #22594c; }
+        .cbg-cyan-600 { --pale: #c9dde2; --deep: #25525f; }
+        .cbg-sky-500 { --pale: #d2e4f1; --deep: #2b5576; }
+        .cbg-blue-600 { --pale: #ccd8f0; --deep: #334f8c; }
+        .cbg-indigo-600 { --pale: #d8d6f0; --deep: #4b4590; }
+        .cbg-purple-600 { --pale: #e2d4ec; --deep: #643f80; }
+        .cbg-slate-400 { --pale: #dddfe0; --deep: #4c5256; }
+        [class*="cbg-"] { background-color: var(--pale); color: var(--deep); }
+        .cline[class*="cbg-"] { background-color: color-mix(in srgb, var(--pale) 45%, var(--deep)); }
+        .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--pale) 55%, rgb(var(--paper))); color: color-mix(in srgb, var(--deep) 72%, rgb(var(--paper))); }
+        @media (prefers-color-scheme: dark) {
+            [class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 88%, rgb(var(--paper))); color: var(--pale); }
+            .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 45%, rgb(var(--paper))); color: color-mix(in srgb, var(--pale) 68%, rgb(var(--paper))); }
+        }
+        .theme-dark [class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 88%, rgb(var(--paper))); color: var(--pale); }
+        .theme-dark .cdone[class*="cbg-"] { background-color: color-mix(in srgb, var(--deep) 45%, rgb(var(--paper))); color: color-mix(in srgb, var(--pale) 68%, rgb(var(--paper))); }
+        .cnum[class*="cbg-"] { background-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .highlight-flash { animation: flash 1.5s ease-out; }
+        @keyframes flash {
+            0% { box-shadow: 0 0 0 4px rgba(28, 25, 23, 0.55); transform: scale(1.02); }
+            50% { box-shadow: 0 0 0 4px rgba(28, 25, 23, 0.25); transform: scale(1.0); }
+            100% { box-shadow: 0 0 0 0px rgba(28, 25, 23, 0); }
+        }
+        html { scrollbar-gutter: stable; }
+        [v-cloak] { display: none; }
+        input::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; }
+        .calendar-track { height: 20px; position: relative; }
+        .num { font-family: -apple-system, BlinkMacSystemFont, "DM Sans", "Noto Sans TC", sans-serif; font-variant-numeric: lining-nums tabular-nums; }
+        .daynum { position: relative; isolation: isolate; margin-left: -.5px; font-variant-numeric: lining-nums proportional-nums; }
+        .daynum.marked::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: 30px; height: 30px; transform: translate(-50%, -50%); border-radius: 50%; }
+        .upright { writing-mode: vertical-rl; letter-spacing: .35em; }
+        .panel-btn { height: 36px; padding: 0 12px; border-radius: 9999px; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; justify-content: center; transition: transform .1s; }
+        .panel-btn:active { transform: scale(0.95); }
+        .day-carousel { animation: panelIn .22s ease-out; touch-action: pan-y; }
+        .day-track { will-change: transform; }
+        /* 沒在滑的時候只量當天那張卡的高度，旁邊兩張收起來（反正在畫面外） */
+        .day-carousel.idle .day-pane:not(.cur) { height: 0; overflow: hidden; }
+        .day-carousel.moved { animation: none; z-index: 30; }
+        @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+        .touch-pan-y { touch-action: pan-y; }
+        /* 資訊卡工項右上角的兩條小橫線：按住上下拖動換順序 */
+        .drag-handle { position: absolute; top: 5px; right: -13px; width: 44px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+        .drag-handle i { width: 18px; height: 2px; border-radius: 2px; background: rgb(var(--stone-400)); transition: background-color .15s; }
+        .drag-handle:hover i, .dragging .drag-handle i { background: rgb(var(--stone-900)); }
+        .reordering { user-select: none; -webkit-user-select: none; }
+        .reordering .day-item { transition: transform .22s cubic-bezier(.25, .9, .3, 1); }
+        .reordering .day-item.dragging { z-index: 5; transition: box-shadow .18s; background: rgb(var(--sheet)); border-color: transparent; border-radius: 14px; box-shadow: 0 0 0 8px rgb(var(--sheet)), 0 14px 34px 4px rgba(43, 39, 35, .3); }
+        .reordering .day-item.dragging .drag-handle { cursor: grabbing; }
+        .reordering .day-item.dragging.landing { transition: transform .2s cubic-bezier(.25, .9, .3, 1), box-shadow .2s; box-shadow: 0 0 0 0 rgb(var(--sheet)), 0 0 0 0 rgba(43, 39, 35, 0); }
+        @media (prefers-reduced-motion: reduce) { .reordering .day-item, .reordering .day-item.dragging.landing { transition: none; } }
+        /* 開頭：月曆馬上出現，工項讀好之前月曆中間轉一個朱印圈（朱紅弧線帶一枚「工」字小方印），讀好就縮小淡出、工項淡入 */
+        #boot { position: fixed; inset: 0; z-index: 100; background: rgb(var(--paper)); transition: opacity .25s ease, visibility .25s; }
+        #boot.done { opacity: 0; visibility: hidden; }
+        #boot-ring { position: fixed; left: min(calc(100vw - 14px), calc(50vw + 214px)); top: 248px; z-index: 101; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 40px; background: rgb(var(--paper) / .9); transform: translate(-100%, -100%); transform-origin: right bottom; pointer-events: none; transition: opacity .3s ease, transform .3s ease; }
+        #boot-ring.out { opacity: 0; transform: translate(-100%, -100%) scale(.6); }
+        #boot-ring .box { position: relative; width: 52px; height: 52px; flex: none; zoom: .58; }
+        #boot-ring .spin { position: absolute; inset: 0; animation: ringSpin .7s linear infinite; }
+        #boot-ring svg { position: absolute; inset: 0; overflow: visible; }
+        #boot-ring .track { stroke: rgb(var(--stone-300) / .7); }
+        #boot-ring .arc { stroke: rgb(var(--seal)); }
+        #boot-ring .seal { position: absolute; left: 37px; top: 20px; width: 12px; height: 12px; border-radius: 2px; background: rgb(var(--seal)); color: rgb(var(--paper)); font: 700 9px/12px "Noto Serif TC", "Songti TC", serif; text-align: center; box-shadow: inset 0 0 0 1px rgb(var(--paper) / .35); animation: ringSpin .7s linear infinite reverse; }
+        #boot-ring .label { font-size: 12px; letter-spacing: .12em; color: rgb(var(--stone-600)); white-space: nowrap; }
+        #boot-ring .slow { position: absolute; top: calc(100% + 4px); right: 10px; white-space: nowrap; font-size: 12px; letter-spacing: .08em; color: rgb(var(--stone-400)); }
+        @keyframes ringSpin { to { transform: rotate(360deg); } }
+        @media (prefers-reduced-motion: reduce) { #boot-ring .spin, #boot-ring .seal { animation-duration: 3s; } }
+        /* 工項讀好之前先藏起來，讀好一起淡入 */
+        .trk { transition: opacity .45s ease; }
+        .tasks-pending .trk { opacity: 0; }
+        #sky canvas { transition: opacity .6s ease; }
+        .header-transition { transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+    </style>
+    <!-- 放在自訂樣式後面，跟以前 Tailwind CDN 插入的順序一樣，畫面才不會變 -->
+    <link rel="stylesheet" href="tailwind.css">
+</head>
+<body class="bg-stone-200/60 font-sans text-stone-800 antialiased scroll-smooth overflow-x-hidden">
+    <div id="boot"></div>
+    <div id="boot-ring" role="status" aria-live="polite">
+        <div class="box">
+            <div class="spin">
+                <svg width="52" height="52" viewBox="0 0 52 52" fill="none" aria-hidden="true">
+                    <circle class="track" cx="26" cy="26" r="17" stroke-width="1.6"/>
+                    <circle class="arc" cx="26" cy="26" r="17" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="26 81" transform="rotate(-90 26 26)"/>
+                </svg>
+                <span class="seal" aria-hidden="true">工</span>
+            </div>
+        </div>
+        <span class="label">資料載入中</span>
+        <div class="slow"></div>
+    </div>
+    <script>
+        // 朱印圈：月曆出來後移到月曆格子中間（attach），工項讀好就縮小淡出（done）
+        window.bootRing = (() => {
+            const ring = document.getElementById('boot-ring');
+            const slow = text => { if (!ring.classList.contains('out')) ring.querySelector('.slow').textContent = text; };
+            // 讀太久（網路很慢或檔案沒載到）就提示
+            setTimeout(() => slow('網路有點慢，還在讀取…'), 8000);
+            setTimeout(() => slow('讀不到資料，請檢查網路後重新整理'), 25000);
+            return {
+                attach(el) {
+                    if (!el) return;
+                    const r = el.getBoundingClientRect();
+                    ring.style.position = 'absolute';
+                    ring.style.left = (r.right + scrollX - 4) + 'px';
+                    ring.style.top = (r.top + scrollY + 2) + 'px';
+                },
+                done() {
+                    ring.classList.add('out');
+                    ring.addEventListener('transitionend', () => ring.remove(), { once: true });
+                    setTimeout(() => ring.remove(), 800);
+                }
+            };
+        })();
+    </script>
+    <div id="app" v-cloak class="max-w-md mx-auto bg-paper min-h-screen shadow-xl flex flex-col relative overflow-x-hidden pb-24">
+
+        <main class="flex-grow flex flex-col">
+
+            <header class="relative h-[236px] overflow-hidden" :style="{ color: sky.ink, background: sky.gradient, textShadow: sky.halo }" id="sky">
+                <canvas ref="skyCanvas" class="absolute inset-0 w-full h-full" aria-hidden="true"></canvas>
+                <div class="absolute inset-x-0 top-0 pl-5 pr-3 pt-3 flex items-center justify-between gap-2">
+                    <div class="text-[11px] tracking-[0.18em] tabular-nums select-none whitespace-nowrap">{{ currentYear }}　現場工進系統</div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span v-if="!isOnline" class="text-[11px] font-bold px-2 py-1 rounded-full bg-sheet text-seal">離線暫存</span>
+                        <span v-if="isLoadingHistory" class="animate-spin text-sm" title="載入資料...">◌</span>
+                        <button @click="showFilters = !showFilters" class="relative w-10 h-10 rounded-full flex items-center justify-center transition active:scale-95"
+                                :class="showFilters ? 'bg-stone-900 text-paper' : 'bg-sheet/80 text-stone-900'" aria-label="搜尋與篩選">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="w-[18px] h-[18px]">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+                            </svg>
+                            <span v-if="hasActiveFilters" class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-seal ring-2 ring-sheet"></span>
+                        </button>
+                        <button v-if="!user" @click="showLoginModal = true" class="h-10 px-4 rounded-full bg-sheet/80 text-stone-900 text-xs font-medium [text-shadow:none] active:scale-95 transition">管理登入</button>
+                        <button v-else @click="handleLogout" class="h-10 px-3 rounded-full bg-sheet/80 text-stone-900 text-xs font-medium [text-shadow:none] active:scale-95 transition max-w-[120px] truncate" title="點擊登出">{{ user.email.split('@')[0] }} · 登出</button>
+                    </div>
+                </div>
+                <div class="absolute left-5 top-[64px] flex items-start gap-3 select-none pointer-events-none">
+                    <h1 class="num text-[118px] font-extralight leading-[0.8] tracking-[-0.05em]" :aria-label="(currentMonth + 1) + '月'">{{ currentMonth + 1 }}</h1>
+                    <div class="upright font-serif text-[13px] leading-none">{{ monthName }}</div>
+                </div>
+                <div class="absolute inset-x-0 bottom-0 h-[40px] px-5 flex items-center justify-between gap-3 text-stone-900 [text-shadow:none]" id="weather">
+                    <template v-if="weather">
+                        <div class="flex items-baseline gap-2 whitespace-nowrap"><span class="num text-[26px] font-normal leading-none">{{ weather.temp }}°</span><span class="text-[15px] font-medium">{{ weather.label }}</span><span class="text-[12px] tabular-nums">{{ weather.min }}–{{ weather.max }}°</span></div>
+                        <div class="flex items-baseline gap-1.5 whitespace-nowrap"><span class="text-[14px] font-medium">{{ weather.rainUntil }}時前降雨</span><span class="num text-[26px] font-semibold leading-none">{{ weather.rainChance }}<span class="text-[17px]">%</span></span></div>
+                    </template>
+                    <span v-else-if="weatherStatus === 'loading'" class="text-[12px]">正在查你所在位置的天氣</span>
+                    <button v-else @click="refreshWeather" class="h-full text-[12px] underline underline-offset-4">{{ weatherStatus === 'denied' ? '沒有定位權限，允許後點這裡重試' : '查不到天氣，點這裡重試' }}</button>
+                </div>
+            </header>
+
+            <div class="px-4 relative z-30">
+                <div class="flex items-center justify-between pt-2">
+                    <div class="flex gap-2" id="site-filter">
+                        <button v-for="opt in siteOptions" :key="opt.value" @click="setSiteFilter(opt.value)" class="h-11 px-2 text-[14px] transition active:scale-95"
+                                :class="siteFilter === opt.value ? 'text-stone-900 font-bold' : 'text-stone-500 hover:text-stone-800'">
+                            <span class="pb-1 border-b-[1.5px]" :class="siteFilter === opt.value ? 'border-seal' : 'border-transparent'">{{ opt.label }}</span>
+                        </button>
+                    </div>
+                    <div class="flex" ref="monthNav">
+                        <button v-if="user" @click="showStages = !showStages" class="h-11 px-2 text-[13px] text-stone-600 hover:text-stone-900 active:scale-95 transition" :aria-expanded="showStages" aria-controls="stage-picker"><span class="flex items-center gap-1.5">廠房<svg width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="showStages ? 'rotate-180' : ''"><path d="M1 1l4 4 4-4"/></svg></span></button>
+                        <button @click="executeSwipeAnimation(-1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="上個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L2 9l6 7"/></svg></button>
+                        <button @click="executeSwipeAnimation(1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="下個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 7-6 7"/></svg></button>
+                    </div>
+                </div>
+
+                <div v-if="user && showStages" class="mt-1 mb-3 p-1 grid grid-cols-4 rounded-full bg-stone-100" id="stage-picker">
+                    <button v-for="s in STAGES" :key="s.value" @click="setSkyStage(s.value)" class="h-10 rounded-full text-[13px] transition active:scale-95"
+                            :class="skyStage === s.value ? 'bg-stone-900 text-paper font-bold' : 'text-stone-600'">{{ s.label }}</button>
+                </div>
+
+                <div v-show="showFilters" class="mt-2 mb-4 bg-sheet rounded-2xl border border-stone-200 p-3 space-y-3" id="filter-panel">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-stone-800 text-sm">搜尋與篩選 <span v-if="hasActiveFilters" class="ml-1 bg-stone-900 text-paper px-2 py-0.5 rounded-full text-[10px] font-normal">已套用</span></span>
+                        <button @click="showFilters = false" class="text-stone-400 text-xs hover:text-stone-700">收起 ▲</button>
+                    </div>
+                        <input type="text" v-model="filters.keyword" @keyup.enter="applyFilters" placeholder="輸入關鍵字後點擊搜尋..." class="w-full bg-stone-50 border border-stone-200 rounded-lg p-2.5 text-xs shadow-inner focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                        
+                        <div class="grid grid-cols-2 gap-2 text-xs">
+                            <select v-model="filters.contractor" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                                <option value="">所有包商</option>
+                                <option v-for="c in contractorNames" :value="c">{{ c }}</option>
+                            </select>
+                            <select v-model="filters.manager" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                                <option value="">所有管理職</option>
+                                <option v-for="m in managerList" :value="m">{{ m }}</option>
+                            </select>
+                            <select v-model="filters.phase" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                                <option value="">所有廠區 (工區/廠區)</option>
+                                <option value="工區">工區</option>
+                                <option value="廠區">廠區</option>
+                            </select>
+                            <select v-model="filters.status" class="bg-stone-50 border border-stone-200 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-stone-400 font-normal text-stone-700">
+                                <option value="all">所有狀態</option>
+                                <option value="active">進行中</option>
+                                <option value="completed">已完工 / 已停工</option>
+                            </select>
+                            
+                            <div class="col-span-2 bg-stone-50 border border-stone-200 rounded-lg focus-within:ring-2 focus-within:ring-stone-400 p-2 flex flex-col gap-1.5">
+                                <div class="text-stone-500 font-normal text-xs flex justify-between items-center">
+                                    <span class="flex items-center">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-3.5 h-3.5 mr-1 text-stone-400">
+                                          <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                        </svg>
+                                        篩選期間
+                                    </span>
+                                    <button v-if="filters.startDate || filters.endDate" @click="filters.startDate=''; filters.endDate=''" class="text-stone-400 hover:text-seal font-normal px-1" title="清除日期">✕ 清除</button>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <input type="date" v-model="filters.startDate" class="w-full bg-sheet border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
+                                    <span class="text-stone-400 font-normal text-[10px]">至</span>
+                                    <input type="date" v-model="filters.endDate" class="w-full bg-sheet border border-stone-200 rounded p-1.5 focus:outline-none text-stone-700 text-[11px] font-normal">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="flex gap-2 pt-2 border-t border-stone-100">
+                            <button @click="resetFilters" class="w-1/5 shrink-0 bg-stone-100 text-stone-600 py-2 rounded-lg font-normal text-xs hover:bg-stone-200 active:scale-95 transition-all">重置</button>
+                            <button @click="applyFilters" class="w-2/5 bg-stone-900 text-paper py-2 rounded-lg font-bold text-xs hover:bg-stone-700 flex items-center justify-center active:scale-95 transition-all">
+                                執行搜尋
+                            </button>
+                            <button @click="startExport" class="w-2/5 bg-sheet border border-stone-900 text-stone-900 py-2 rounded-lg font-bold text-xs hover:bg-stone-50 flex items-center justify-center active:scale-95 transition-all">
+                                匯出EXCEL
+                            </button>
+                        </div>
+                </div>
+            </div>
+
+            <div class="px-2 mt-1 relative z-10">
+                <div class="grid grid-cols-7 font-serif text-[12px] text-stone-500 mb-1.5 select-none">
+                    <div v-for="(w, wi) in weekdayLabels" :key="wi" class="pl-[10px]" :class="wi === 0 || wi === 6 ? 'text-stone-400' : ''">{{ w }}</div>
+                </div>
+
+                <div class="relative w-full overflow-hidden touch-pan-y" ref="calendarViewport" :class="tasksReady ? '' : 'tasks-pending'"
+                     @touchstart.passive="handleTouchStart" @touchmove.passive="handleTouchMove" @touchend="handleTouchEnd"
+                     @mousedown="handleMouseDown" @mousemove="handleMouseMove" @mouseup="handleMouseUp" @mouseleave="handleMouseLeave">
+
+                    <div class="flex w-[300%] items-start will-change-transform"
+                         ref="swipeContainer"
+                         style="transform: translateX(-33.333333%);">
+
+                        <div v-for="(gridInfo, mIndex) in threeMonthsGrids" :key="mIndex" class="w-1/3 select-none">
+                            <template v-for="(week, wIndex) in toWeeks(gridInfo)" :key="wIndex">
+                                <div class="wk-row grid grid-cols-7 border-t border-stone-200">
+                                    <div v-for="(day, index) in week" :key="index"
+                                         class="min-h-[80px] pt-1 pb-1.5 flex flex-col overflow-visible"
+                                         :class="day.day ? 'cursor-pointer' : ''"
+                                         @click="selectDay(day)">
+                                        <div v-if="day.day" class="flex items-center h-[30px] pl-[10px] mb-1">
+                                            <span class="daynum num text-[18px] font-normal leading-none pointer-events-none"
+                                                  :class="isToday(day.dateStr) ? 'marked before:bg-seal text-sheet' : (selectedDate === day.dateStr ? 'marked before:bg-stone-200 text-stone-900' : (day.holiday ? 'text-seal' : day.isWeekend ? 'text-stone-400' : 'text-stone-900'))">{{ day.day }}</span>
+                                        </div>
+
+                                        <div class="flex flex-col relative w-full" :style="{ minHeight: trackRooms[mIndex][wIndex] * 20 + 'px' }">
+                                            <div v-for="n in (day.maxTrack >= 0 ? day.maxTrack + 1 : 0)" :key="'track-'+(n-1)" class="calendar-track w-full">
+                                                <div v-if="n === 1 && day.holiday" class="pl-[10px] h-[17px] flex pointer-events-none">
+                                                    <!-- 透明的日期只用來取得寬度，讓名稱的中心對準上面的日期 -->
+                                                    <span class="daynum num text-[18px] text-transparent"><span aria-hidden="true">{{ day.day }}</span><span class="absolute left-1/2 top-0 -translate-x-1/2 font-sans text-[11px] leading-[17px] tracking-[-0.03em] font-medium text-seal whitespace-nowrap">{{ day.holiday }}</span></span>
+                                                </div>
+                                                <div v-if="day.tracks[n-1] && !day.tracks[n-1].isMulti" :data-flip="day.tracks[n-1].task.id + '|' + day.dateStr" class="trk absolute left-[2px] -right-1 top-0 h-[17px] flex items-center gap-[2px] text-[11px] leading-[17px] font-medium whitespace-nowrap overflow-hidden pointer-events-none"
+                                                     :class="day.tracks[n-1].isDone ? 'text-stone-400' : 'text-stone-800'">
+                                                    <span class="cline w-[6px] h-[6px] rounded-full shrink-0" :class="[getContractorColor(day.tracks[n-1].task.contractor), day.tracks[n-1].isDone ? 'opacity-60' : '']"></span>{{ day.tracks[n-1].task.contractor || '未指定' }}
+                                                </div>
+                                                <div v-else-if="day.tracks[n-1]" :data-flip="day.tracks[n-1].task.id + '|' + day.dateStr"
+                                                     class="trk text-[11px] leading-none whitespace-nowrap absolute top-0 bottom-[3px] flex items-center z-10 pointer-events-none"
+                                                     :class="[day.tracks[n-1]._calendarClasses, day.tracks[n-1].isTextVisible ? '!z-20' : '']">
+                                                    <span v-if="day.tracks[n-1].isTextVisible" class="overflow-hidden whitespace-nowrap shrink-0 font-bold leading-[17px]"
+                                                          :style="day.tracks[n-1].spanDays > 1 ? { width: `calc(${day.tracks[n-1].spanDays * 100}% - 10px)` } : { maxWidth: '100%' }">{{ day.tracks[n-1].task.contractor || '未指定' }}</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div v-if="mIndex === 1 && selectedDate && week.some(d => d.dateStr === panelAnchor)"
+                                     class="day-carousel idle relative overflow-hidden cursor-default" id="day-panel"
+                                     @touchstart.stop="panelTouchStart" @touchmove="panelTouchMove" @mousedown.stop
+                                     @pointerdown="panelSwipeStart" @pointermove="panelSwipeMove" @pointerup="panelSwipeEnd" @pointercancel="panelSwipeEnd">
+                                    <div class="day-track flex items-start" style="transform: translateX(-100%)">
+                                        <div v-for="pd in panelDays" :key="pd.date" class="day-pane w-full shrink-0 px-0.5 pb-4" :class="pd.off === 0 ? 'cur' : ''" :aria-hidden="pd.off !== 0 ? 'true' : null">
+                                <div class="day-panel bg-sheet rounded-[22px] px-4 pt-4 pb-1 shadow-[0_18px_40px_-22px_rgba(43,39,35,0.45)]">
+                                            <div class="flex items-center justify-between">
+                                                <div class="font-serif text-[19px] font-semibold text-stone-900">{{ pd.title.date }}<span class="text-[13px] font-normal text-stone-500 ml-2.5">{{ pd.title.weekday }}</span><span v-if="pd.tasks.length" class="font-sans text-[12px] font-normal text-stone-500 ml-2.5">{{ pd.tasks.length }} 組進場</span></div>
+                                                <div class="flex items-center gap-2">
+                                                    <button v-if="user" @click="openNewModalOn(pd.date)" class="w-9 h-9 rounded-full bg-stone-900 text-paper text-lg leading-none flex items-center justify-center active:scale-95" title="在這天排新工項">＋</button>
+                                                    <button @click="selectedDate = null" class="w-9 h-9 rounded-full bg-stone-100 text-stone-600 text-sm flex items-center justify-center active:scale-95" title="收起">✕</button>
+                                                </div>
+                                            </div>
+
+                                            <!-- 那一週的日期列：沒工項的日子也顯示，當天那格一樣有底色 -->
+                                            <div class="mt-3 relative">
+                                                <div class="grid grid-cols-7 text-center text-[10px] text-stone-400 tabular-nums mb-1">
+                                                    <div v-for="ws in pd.week" :key="ws" :class="ws === pd.date ? 'text-stone-900 font-bold' : ''">{{ Number(ws.slice(8)) }}</div>
+                                                </div>
+                                                <div class="relative">
+                                                    <div class="absolute inset-0 grid grid-cols-7 pointer-events-none">
+                                                        <div v-for="ws in pd.week" :key="'bg'+ws" class="rounded-md" :class="ws === pd.date ? 'bg-stone-100' : ''"></div>
+                                                    </div>
+                                                    <div class="relative grid grid-cols-7 gap-y-[5px] py-1 min-h-[13px]">
+                                                        <div v-for="task in pd.tasks" :key="'span-'+task.id" :data-flip="'span|' + task.id + '|' + pd.date" class="cline h-[5px] rounded-full mx-[3px]"
+                                                             :class="[getContractorColor(task.contractor), isTaskCompleted(task) ? 'opacity-40' : '']" :style="weekSpanStyle(task, pd.week)"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div v-if="pd.tasks.length === 0" class="mt-3 border-t border-stone-200 text-center text-stone-500 text-sm py-6">這天沒有排工項</div>
+
+                                            <template v-else>
+                                                <div class="mt-3">
+                                                    <div v-for="task in pd.tasks" :key="'panel-'+task.id" :data-flip="'item|' + task.id + '|' + pd.date" class="day-item relative border-t border-stone-200 py-4 flex gap-4">
+                                                        <button v-if="user && pd.tasks.length > 1" type="button" class="drag-handle" title="按住上下拖動換順序" :aria-label="`${task.contractor || '未指定'}：按住上下拖動換順序，也可以按鍵盤上下鍵`"
+                                                                @pointerdown="reorderStart($event, task, pd)" @pointermove="reorderMove" @pointerup="reorderEnd($event, true)" @pointercancel="reorderEnd($event, false)"
+                                                                @mousedown.prevent @touchmove.stop.prevent @contextmenu.prevent
+                                                                @keydown.up.prevent="nudgeTask($event, task, pd, -1)" @keydown.down.prevent="nudgeTask($event, task, pd, 1)"><i></i><i></i></button>
+                                                        <div class="w-11 shrink-0 text-center">
+                                                            <div class="cnum num text-[40px] font-light leading-none" :class="getContractorColor(task.contractor)">{{ workDayIndex(task, pd.date) }}</div>
+                                                            <div class="text-[11px] text-stone-500 mt-2 whitespace-nowrap">共 {{ totalWorkDays(task) }} 天</div>
+                                                        </div>
+                                                        <div class="min-w-0 flex-grow">
+                                                            <div class="flex items-center gap-1.5 flex-wrap" :class="user && pd.tasks.length > 1 ? 'pr-7' : ''">
+                                                                <span class="font-serif text-[18px] font-bold text-stone-900 leading-tight">{{ task.contractor || '未指定' }}</span>
+                                                                <span class="font-serif text-[15px] text-stone-800 leading-tight">{{ task.mainCategory || '未指定工項' }}</span>
+                                                                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ml-auto" :class="getContractorColor(task.contractor)">{{ task.site }}</span>
+                                                                <span v-if="task.isSuspended" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-seal text-sheet">停工</span>
+                                                                <span v-else-if="task.isCompleted" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">已完工</span>
+                                                                <span v-else-if="task.completedDays && task.completedDays.includes(pd.date)" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-stone-100 text-stone-600">當天完工</span>
+                                                            </div>
+                                                            <div class="text-[12px] text-stone-500 mt-0.5 leading-snug">
+                                                                <span v-for="(loc, li) in getLocations(task)" :key="li">{{ li ? '、' : '' }}{{ loc.phase }} {{ loc.building }} {{ loc.floor !== '無' ? loc.floor : '' }}</span>
+                                                            </div>
+                                                            <div class="text-[12px] text-stone-500 tabular-nums mt-0.5">{{ formatDateWithDay(task.startDate) }}<template v-if="task.startDate !== task.endDate"> – {{ formatDateWithDay(task.endDate) }}</template></div>
+
+                                                            <div class="mt-2.5 space-y-1 text-[13px]">
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">施工項目</span><span class="text-stone-800">{{ task.subItems && task.subItems.length ? task.subItems.join('、') : '無' }}</span></div>
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">備註</span><span class="text-stone-800 whitespace-pre-wrap">{{ task.remark || '無' }}</span></div>
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">應辦</span><span class="text-stone-800">{{ task.permits && task.permits.length ? task.permits.join('、') : '無' }}</span></div>
+                                                                <div class="flex"><span class="w-[60px] shrink-0 text-stone-500">管理職</span><span class="text-stone-800">{{ task.managers && task.managers.length ? task.managers.join(' ') : '未指定' }}</span></div>
+                                                                <div v-if="task.isSuspended && task.suspendReason" class="flex"><span class="w-[60px] shrink-0 text-seal">停工原因</span><span class="text-seal">{{ task.suspendReason }}</span></div>
+                                                            </div>
+
+                                                            <div v-if="user" class="flex flex-wrap items-center gap-x-0.5 gap-y-1 mt-3 -ml-1">
+                                                                <template v-if="!isTaskCompleted(task)">
+                                                                    <template v-if="!task.showCompleteOptions">
+                                                                        <button v-if="hasTodayCompleted(task)" @click.stop="toggleTodayComplete(task)" class="panel-btn !px-2.5 text-stone-800">取消當天</button>
+                                                                        <button v-else @click.stop="task.showCompleteOptions = true" class="panel-btn bg-stone-900 text-paper mr-1">已完工</button>
+                                                                        <button @click.stop="toggleSuspendStatus(task)" class="panel-btn !px-2.5 text-seal">停工</button>
+                                                                        <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn !px-2.5 text-stone-800">複製</button>
+                                                                        <button @click.stop="openEditModal(task)" class="panel-btn !px-2.5 text-stone-800">修改</button>
+                                                                        <button @click.stop="confirmDelete(task)" class="panel-btn !px-2.5 text-seal">刪除</button>
+                                                                    </template>
+                                                                    <template v-else>
+                                                                        <button @click.stop="toggleTodayComplete(task)" class="panel-btn bg-stone-900 text-paper mr-1">當天完工</button>
+                                                                        <button @click.stop="toggleCompleteStatus(task)" class="panel-btn bg-stone-900 text-paper mr-1">工項完工</button>
+                                                                        <button @click.stop="task.showCompleteOptions = false" class="panel-btn !px-2.5 text-stone-800">✕</button>
+                                                                    </template>
+                                                                </template>
+                                                                <template v-else>
+                                                                    <button v-if="task.isSuspended && canToggleSuspend(task)" @click.stop="toggleSuspendStatus(task)" class="panel-btn !px-2.5 text-stone-800">取消停工</button>
+                                                                    <button v-else-if="!task.isSuspended && task.isCompleted && canToggleComplete(task)" @click.stop="toggleCompleteStatus(task)" class="panel-btn !px-2.5 text-stone-800">取消完工</button>
+                                                                    <button @click.stop="duplicateTask(task)" title="複製此工項並編輯" class="panel-btn !px-2.5 text-stone-800">複製</button>
+                                                                    <button @click.stop="confirmDelete(task)" class="panel-btn !px-2.5 text-seal">刪除</button>
+                                                                </template>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </template>
+                                </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                            <div class="border-t border-stone-200"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <a v-if="weather" href="https://opendata.cwa.gov.tw/" target="_blank" rel="noopener" class="self-start px-5 py-3 text-[11px] text-stone-500">天氣資料：中央氣象署（{{ weather.station }}測站、{{ weather.town }}預報）</a>
+            <!-- 資訊卡變短時補在頁面最下面的空白，頁面總高度不變，捲在底部時畫面才不會往下掉 -->
+            <div id="scroll-spacer" class="shrink-0" aria-hidden="true"></div>
+        </main>
+
+        <button v-if="user" @click="openNewModal" class="fixed bottom-6 right-6 w-14 h-14 bg-stone-900 text-paper rounded-full shadow-[0_12px_24px_-10px_rgba(43,39,35,0.6)] flex items-center justify-center text-3xl font-light z-40 hover:bg-stone-700 hover:scale-105 transition-all"> + </button>
+
+        <div v-if="showLoginModal" class="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+            <div class="bg-sheet w-full max-w-sm rounded-3xl p-6 shadow-2xl">
+                <h2 class="font-serif text-xl font-bold text-stone-800 mb-4">管理員登入</h2>
+                <form @submit.prevent="handleLogin" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-stone-500 mb-1">電子郵件</label>
+                        <input type="email" v-model="loginForm.email" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-stone-500 mb-1">密碼</label>
+                        <input type="password" v-model="loginForm.password" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                    </div>
+                    <div v-if="loginForm.error" class="text-xs text-seal font-bold bg-stone-100 p-2 rounded">
+                        {{ loginForm.error }}
+                    </div>
+                    <div class="flex gap-3 pt-2">
+                        <button type="button" @click="showLoginModal = false" class="w-1/3 bg-stone-100 text-stone-600 font-bold py-3 rounded-xl hover:bg-stone-200 transition-colors">取消</button>
+                        <button type="submit" class="w-2/3 bg-stone-900 text-paper font-bold py-3 rounded-xl hover:bg-stone-700 active:scale-95 transition-all" :disabled="isLoggingIn">
+                            {{ isLoggingIn ? '驗證中...' : '登入系統' }}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div v-if="showModal" class="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-end z-50">
+            <div class="bg-sheet w-full max-w-md mx-auto rounded-t-3xl p-6 max-h-[90vh] overflow-y-auto">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="font-serif text-xl font-bold text-stone-800">{{ editingTaskId ? '修改排程' : '排定新工項' }}</h2>
+                    <button @click="showModal = false" class="text-stone-400 bg-stone-100 rounded-full w-8 h-8 flex items-center justify-center text-xl font-bold hover:bg-stone-200 hover:text-stone-600 transition-colors">&times;</button>
+                </div>
+                
+                <form @submit.prevent="saveTask" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-stone-500 mb-1">開始日期</label>
+                        <input v-model="newTask.startDate" type="date" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base mb-2 focus:ring-2 focus:ring-stone-400 outline-none">
+                        <div class="flex items-center gap-4 bg-stone-50 border border-stone-200 p-2 rounded-lg">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" v-model="newTask.includeSaturday" class="w-4 h-4 rounded border-stone-300 text-stone-900">
+                                <span class="ml-2 text-xs font-bold text-stone-600">週六施工</span>
+                            </label>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="checkbox" v-model="newTask.includeSunday" class="w-4 h-4 rounded border-stone-300 text-stone-900">
+                                <span class="ml-2 text-xs font-bold text-stone-600">週日施工</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
+                        <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">施工地點</label>
+                        <div class="flex gap-2 mb-3" id="form-site">
+                            <label v-for="site in SITES" :key="site" class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 cursor-pointer font-bold text-sm transition-colors"
+                                   :class="newTask.site === site ? 'border-stone-900 bg-stone-900 text-paper shadow-sm' : 'border-stone-200 bg-sheet text-stone-600'">
+                                <input type="checkbox" :checked="newTask.site === site" @change="newTask.site = site" class="w-4 h-4 accent-paper"> {{ site }}
+                            </label>
+                        </div>
+                        <div v-for="(loc, index) in newTask.locations" :key="index" class="mb-3 p-3 bg-sheet rounded-xl shadow-sm border border-stone-200">
+                            <div class="flex justify-between items-center mb-3 pb-2 border-b border-stone-100">
+                                <div class="flex space-x-6">
+                                    <label class="flex items-center text-sm font-bold text-stone-700 cursor-pointer">
+                                        <input type="radio" v-model="loc.phase" value="工區" class="mr-2 w-4 h-4 accent-stone-900"> 工區
+                                    </label>
+                                    <label class="flex items-center text-sm font-bold text-stone-700 cursor-pointer">
+                                        <input type="radio" v-model="loc.phase" value="廠區" class="mr-2 w-4 h-4 accent-stone-900"> 廠區
+                                    </label>
+                                </div>
+                                <div class="flex gap-1">
+                                    <button type="button" v-if="newTask.locations.length > 1" @click="newTask.locations.splice(index, 1)" class="w-7 h-7 flex items-center justify-center bg-stone-100 text-seal rounded font-bold hover:bg-stone-200 transition-colors">－</button>
+                                    <button type="button" v-if="index === newTask.locations.length - 1" @click="newTask.locations.push({ phase: '廠區', building: 'FAB', floor: '' })" class="w-7 h-7 flex items-center justify-center bg-stone-100 text-stone-700 rounded font-bold hover:bg-stone-200 transition-colors">＋</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <select v-model="loc.building" @change="loc.building === '倉庫' ? loc.floor = '無' : (loc.floor === '無' ? loc.floor = '' : null)" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                                    <option v-for="b in config.buildings" :value="b">{{ b }}</option>
+                                </select>
+                                <select v-model="loc.floor" :required="loc.building !== '倉庫'" :disabled="loc.building === '倉庫'" class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base disabled:opacity-50 focus:ring-2 focus:ring-stone-400 outline-none">
+                                    <option value="" disabled v-if="loc.building !== '倉庫'">請選擇樓層</option>
+                                    <option v-if="loc.building === '倉庫'" value="無">無</option>
+                                    <option v-for="f in config.floors" :key="f" :value="f">{{ f }}</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-xs font-bold text-stone-700">負責班組 / 包商</label>
+                            <button type="button" @click="openManager('contractor')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200">＋ 新增／刪除包商</button>
+                        </div>
+                        <select v-model="newTask.contractor" required class="w-full bg-sheet border border-stone-200 rounded-xl p-3 text-base mb-3 shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
+                            <option value="" disabled>請選擇負責班組 / 包商</option>
+                            <option v-for="c in contractorNames" :key="c" :value="c">{{ c }}</option>
+                        </select>
+
+                        <div class="flex justify-between items-center mb-1">
+                            <label class="block text-xs font-bold text-stone-700">管理職</label>
+                            <button type="button" @click="openManager('manager')" class="text-[11px] font-bold px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 hover:bg-stone-200">＋ 新增／刪除管理職</button>
+                        </div>
+                        <div v-for="(mgr, index) in newTask.managers" :key="'mgr-'+index" class="flex items-center gap-2 mb-2">
+                            <select v-model="newTask.managers[index]" required class="flex-grow bg-sheet border border-stone-200 rounded-xl p-3 text-base shadow-sm focus:ring-2 focus:ring-stone-400 outline-none">
+                                <option value="" disabled>請選擇管理職</option>
+                                <option v-for="m in managerList" :key="m" :value="m">{{ m }}</option>
+                            </select>
+                            <button type="button" v-if="newTask.managers.length > 1" @click="newTask.managers.splice(index, 1)" class="bg-stone-100 text-seal w-10 h-10 rounded-lg font-bold shrink-0 hover:bg-stone-200">－</button>
+                            <button type="button" v-if="index === newTask.managers.length - 1" @click="newTask.managers.push('')" class="bg-stone-200 text-stone-700 w-10 h-10 rounded-lg font-bold shrink-0 hover:bg-stone-300">＋</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3 mb-3">
+                        <div>
+                            <label class="block text-xs font-bold text-stone-500 mb-1">預估工期 (工作天)</label>
+                            <select v-model="newTask.days" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                                <option v-for="n in 7" :key="n" :value="n">{{ n }} 天</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-stone-500 mb-1">主要工項</label>
+                            <select v-model="newTask.mainCategory" @change="handleCategoryChange" required class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base focus:ring-2 focus:ring-stone-400 outline-none">
+                                <option value="" disabled>請選擇...</option>
+                                <option v-for="(subItems, category) in config.categories" :value="category">{{ category }}</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label class="block text-xs font-bold text-stone-500 mb-1">備註 (選填)</label>
+                        <textarea v-model="newTask.remark" rows="2" placeholder="請輸入需要交辦的備註事項..." class="w-full bg-stone-50 border border-stone-200 rounded-xl p-3 text-base resize-none shadow-inner focus:ring-2 focus:ring-stone-400 outline-none"></textarea>
+                    </div>
+
+                    <div v-if="newTask.mainCategory" class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
+                        <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">施作細項</label>
+                        <div class="grid grid-cols-2 gap-2 mb-3">
+                            <label v-for="sub in config.categories[newTask.mainCategory]" class="flex items-center text-xs p-2 bg-sheet rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
+                                <input type="checkbox" :value="sub" v-model="newTask.subItems" class="mr-2 w-4 h-4 rounded text-stone-900 focus:ring-stone-400"> {{ sub }}
+                            </label>
+                            <span v-if="config.categories[newTask.mainCategory].length === 0" class="text-xs text-stone-400">無細項</span>
+                        </div>
+
+                        <div v-if="availablePermits.length > 0" class="pt-3 border-t border-stone-200">
+                            <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">應辦申請單 (請勾選)</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label v-for="permit in availablePermits" class="flex items-center text-xs p-2 bg-sheet rounded-lg border border-stone-200 shadow-sm cursor-pointer hover:bg-stone-50">
+                                    <input type="checkbox" :value="permit" v-model="newTask.permits" class="mr-2 w-4 h-4 rounded text-stone-900 focus:ring-stone-400"> {{ permit }}
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                     <button type="submit" class="w-full text-paper font-bold py-4 rounded-2xl shadow-lg mt-6 active:scale-95 transition-all flex justify-center items-center"
+                             :class="editingTaskId ? 'bg-stone-700 hover:bg-stone-600' : 'bg-stone-900 hover:bg-stone-700'">
+                        {{ editingTaskId ? '儲存修改 (自動同步雲端)' : '建立排程 (自動同步雲端)' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <div v-if="managerPanel" class="fixed inset-0 bg-black/55 backdrop-blur-sm flex items-center justify-center z-[60] p-4" id="list-manager">
+            <div class="bg-sheet w-full max-w-sm rounded-3xl p-5 shadow-2xl max-h-[85vh] flex flex-col">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="font-serif text-lg font-bold text-stone-800">{{ managerPanel === 'contractor' ? '管理包商' : '管理管理職' }}</h2>
+                    <button type="button" @click="managerPanel = null" class="text-stone-400 bg-stone-100 rounded-full w-8 h-8 flex items-center justify-center text-xl font-bold hover:bg-stone-200">&times;</button>
+                </div>
+
+                <div class="bg-stone-50 border border-stone-200 rounded-2xl p-3 mb-3">
+                    <input v-model="managerForm.name" @keyup.enter="addListItem" :placeholder="managerPanel === 'contractor' ? '輸入新包商名稱' : '輸入新管理職名稱'" class="w-full bg-sheet border border-stone-200 rounded-lg p-2.5 text-base mb-2 focus:ring-2 focus:ring-stone-400 outline-none">
+                    <div v-if="managerPanel === 'contractor'" class="mb-2">
+                        <div class="text-[11px] font-bold text-stone-500 mb-1.5">行事曆顯示顏色</div>
+                        <div class="grid grid-cols-7 gap-2">
+                            <button v-for="c in COLOR_PALETTE" :key="c" type="button" @click="managerForm.color = c" :title="c"
+                                    class="h-8 rounded-md transition-all" :class="[mutedColor(c), managerForm.color === c ? 'ring-2 ring-offset-2 ring-stone-800 scale-105' : '']"></button>
+                        </div>
+                    </div>
+                    <div v-if="managerForm.error" class="text-xs text-seal font-bold mb-2">{{ managerForm.error }}</div>
+                    <button type="button" @click="addListItem" :disabled="isSavingSettings" class="w-full bg-stone-900 text-paper font-bold py-2.5 rounded-lg hover:bg-stone-700 active:scale-95 transition-all disabled:opacity-50">
+                        {{ isSavingSettings ? '儲存中...' : '＋ 新增' }}
+                    </button>
+                </div>
+
+                <div class="overflow-y-auto flex-grow space-y-1.5">
+                    <template v-if="managerPanel === 'contractor'">
+                        <div v-for="c in settings.contractors" :key="c.name" class="flex items-center justify-between bg-sheet border border-stone-200 rounded-xl px-3 py-2">
+                            <span class="text-sm font-bold px-3 py-1 rounded-full" :class="mutedColor(c.color)">{{ c.name }}</span>
+                            <button type="button" @click="removeListItem(c.name)" :disabled="isSavingSettings" class="text-xs font-bold text-seal bg-sheet border border-stone-300 rounded-md px-2.5 py-1 hover:bg-stone-100 disabled:opacity-50">刪除</button>
+                        </div>
+                    </template>
+                    <template v-else>
+                        <div v-for="m in settings.managers" :key="m" class="flex items-center justify-between bg-sheet border border-stone-200 rounded-xl px-3 py-2">
+                            <span class="text-sm font-bold text-stone-700">{{ m }}</span>
+                            <button type="button" @click="removeListItem(m)" :disabled="isSavingSettings" class="text-xs font-bold text-seal bg-sheet border border-stone-300 rounded-md px-2.5 py-1 hover:bg-stone-100 disabled:opacity-50">刪除</button>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { createApp, nextTick } from 'https://cdn.jsdelivr.net/npm/vue@3.5.48/dist/vue.esm-browser.prod.js';
+        import { initializeApp } from "./trial-firebase.js";
+        import { getFirestore, collection, addDoc, updateDoc, deleteDoc, doc, setDoc, getDoc, serverTimestamp, query, where, getDocs, enableIndexedDbPersistence } from "./trial-firebase.js";
+        import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "./trial-firebase.js";
+        import { skyState, fetchWeather, locate, TAIWAN } from './sky.js';
+        import { mountSky, STAGES } from './sky-scene.js';
+        import { holidayName } from './holidays.js';
+        import { compareTasks, keyBeside, placeInTracks } from './order.js';
+
+        const pageColor = () => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().split(/\s+/).map(Number);
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBW2VjW1_mR7wbdAlAu3wTUOpHU6ZT62bo",
+            authDomain: "lftc-b0e9b.firebaseapp.com",
+            projectId: "lftc-b0e9b",
+            storageBucket: "lftc-b0e9b.firebasestorage.app",
+            messagingSenderId: "53143871980",
+            appId: "1:53143871980:web:ac12aad833cd8f61dce0c9"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app); 
+        
+        enableIndexedDbPersistence(db).catch((err) => { console.warn("無法啟用離線快取:", err); });
+
+        const SITES = ['AP7', 'F25'];
+        const SITE_COLLECTIONS = { AP7: 'tasks', F25: 'tasks_F25' };
+        const SETTINGS_DOC = doc(db, 'settings', 'calendar');
+        const SITE_FILTER_KEY = 'lftc.siteFilter';
+        const WEATHER_MAX_AGE = 15 * 60 * 1000;
+        const MONTH_NAMES = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
+        const taskRef = (task) => doc(db, SITE_COLLECTIONS[task.site], task.id);
+        // 測試天空用：網址加 ?skyTime=2026-12-21T11:00%2B08:00 讓上方大圖照那個時間畫（只影響大圖，時間照常往前走）；沒有這個參數就是現在時間
+        const SKY_TIME = (() => { const t = new Date(new URLSearchParams(location.search).get('skyTime') || NaN); return isNaN(t) ? null : t.getTime() - Date.now(); })();
+        const skyNow = () => new Date(Date.now() + (SKY_TIME ?? 0));
+
+        const COLOR_PALETTE = [
+            'bg-red-500', 'bg-rose-500', 'bg-pink-400', 'bg-orange-400', 'bg-yellow-600', 'bg-yellow-400', 'bg-lime-500',
+            'bg-green-700', 'bg-teal-500', 'bg-cyan-600', 'bg-sky-500', 'bg-blue-600', 'bg-indigo-600', 'bg-purple-600'
+        ];
+
+        const CONFIG = {
+            buildings: ['FAB', 'CUP', 'OFFICE', 'SUP', '倉庫'],
+            floors: ['ALL', 'LB1', 'LB2', 'L10', 'L20', 'L30', 'L40', 'L50', 'L60', 'L70', 'LR1', 'LR2'],
+            contractors: [
+                { name: '領鋒', color: 'bg-cyan-600' }, { name: '和億', color: 'bg-teal-500' }, { name: '常祐', color: 'bg-orange-400' },
+                { name: '韋智', color: 'bg-green-700' }, { name: '鑫家', color: 'bg-rose-500' }, { name: '恆邑', color: 'bg-yellow-600' },
+                { name: '明凱', color: 'bg-blue-600' }, { name: '寰霈', color: 'bg-indigo-600' }, { name: '金鐠鑼', color: 'bg-purple-600' },
+                { name: '金鴻通', color: 'bg-yellow-400' }
+            ],
+            managers: ['N/A', '睿智', '昱凱', '國展', '旭承', '慶日', '雯欣', '香雲', '怡霈', '語宸', '承憲', '庭綺', '支援'],
+            categories: {
+                '基地訊號': ['光纖管線', '導波管線', '配管', '分歧器', '天線'],
+                '機櫃安裝': ['機櫃定位', '機櫃下線槽安裝', '設備安裝', '光纖融接'],
+                '開盤送電': ['電線佈放', '光纖佈放', '設備定位', '接臨時電盤', '接正式電盤', '結線未送電'], 
+                '類比電話': ['電話幹纜佈放', '電話線佈放', '配管', '電話機安裝', '機櫃結線'],
+                '器材備料': ['電話線打線', '跳線測試', '導波管打線', '倉庫整備'],
+                '物料運送': ['設備進場', '線材搬運', '廢料清運', '器材過境'],
+                '吊掛作業': ['器具進場', '設備起降'], 
+                '測PIM': ['查詢修正', '負載測試', 'PIM量測', '報告產出'],
+                '訊號改善': ['訊號查修', '設備維修'],
+                '設備驗收': ['設備驗收', '設備拍攝'],
+                '資料備案': ['場地會勘', '廠務會議', '協議組織']
+            }
+        };
+
+        createApp({
+            data() {
+                const today = new Date();
+                const y = today.getFullYear();
+                const m = String(today.getMonth() + 1).padStart(2, '0');
+                const d = String(today.getDate()).padStart(2, '0');
+                const todayStr = `${y}-${m}-${d}`;
+
+                let savedSite = new URLSearchParams(location.search).get('site');
+                if (!savedSite) {
+                    try { savedSite = localStorage.getItem(SITE_FILTER_KEY) || 'all'; } catch (e) { savedSite = 'all'; }
+                }
+
+                return {
+                    config: CONFIG,
+                    SITES, COLOR_PALETTE, STAGES,
+                    skyStage: STAGES[0].value,
+                    paper: pageColor(),
+                    showStages: false,
+                    siteOptions: [{ value: 'all', label: '全部' }, ...SITES.map(s => ({ value: s, label: s }))],
+                    siteFilter: ['all', ...SITES].includes(savedSite) ? savedSite : 'all',
+                    settings: { contractors: CONFIG.contractors.map(c => ({ ...c })), managers: [...CONFIG.managers] },
+                    managerPanel: null,
+                    managerForm: { name: '', color: COLOR_PALETTE[0], error: '' },
+                    isSavingSettings: false,
+                    tasksByMonth: {}, 
+                    loadedMonths: [],
+                    isLoadingHistory: false,
+                    isOnline: navigator.onLine,
+                    user: null, 
+                    showLoginModal: false,
+                    isLoggingIn: false,
+                    loginForm: { email: '', password: '', error: '' },
+                    showModal: false,
+                    editingTaskId: null,
+                    currentYear: today.getFullYear(),
+                    currentMonth: today.getMonth(),
+                    todayStr: todayStr,
+                    sortBy: 'time', 
+                    visibleLimit: 20, 
+                    historyVisibleLimit: 0, 
+                    historyFetchCursor: { year: today.getFullYear(), month: today.getMonth() }, 
+                    forcedVisibleTaskId: null,
+                    showFilters: false,
+                    filters: { keyword: '', startDate: '', endDate: '', contractor: '', manager: '', phase: '', status: 'all' },
+                    activeFilters: { keyword: '', startDate: '', endDate: '', contractor: '', manager: '', phase: '', status: 'all' },
+                    newTask: {
+                        site: '', startDate: todayStr, days: 1, locations: [{ phase: '廠區', building: 'FAB', floor: '' }], 
+                        contractor: '', managers: [''], includeSaturday: false, includeSunday: false,
+                        mainCategory: '', remark: '', subItems: [], permits: [], completedDays: []
+                    },
+                    touchStartX: 0,
+                    touchStartY: 0,
+                    _isSwiping: false,
+                    _isVerticalScroll: null,
+                    _deltaX: 0,
+                    _ticking: false,
+                    lastScrollPosition: 0,
+                    showHeader: false, 
+                    mainTouchStartY: 0,
+                    isAtTopWhenTouchStarted: false,
+                    selectedDate: null,
+                    tasksReady: false,
+                    panelAnchor: null,
+                    suppressClickUntil: 0,
+                    now: skyNow(),
+                    place: null,
+                    weather: null,
+                    weatherStatus: 'loading',
+                    weekdayLabels: ['日', '一', '二', '三', '四', '五', '六'],
+                }
+            },
+            computed: {
+                sky() {
+                    return skyState({ date: this.now, paper: this.paper, place: this.place || TAIWAN, kind: this.weather?.kind, wind: this.weather?.wind });
+                },
+                monthName() { return MONTH_NAMES[this.currentMonth] + '月'; },
+                contractorNames() { return this.settings.contractors.map(c => c.name); },
+                managerList() { return this.settings.managers; },
+                contractorColorMap() {
+                    const map = {};
+                    this.settings.contractors.forEach(c => { map[c.name] = c.color; });
+                    return map;
+                },
+                allTasksFlat() {
+                    let all = {};
+                    Object.values(this.tasksByMonth).forEach(monthArray => {
+                        monthArray.forEach(t => all[t.id] = t);
+                    });
+                    return Object.values(all);
+                },
+                availablePermits() {
+                    if (!this.newTask.mainCategory) return [];
+                    if (this.newTask.mainCategory === '器材備料') return []; 
+                    if (this.newTask.mainCategory === '物料運送') return ['車輛進廠放行單', '物料進出放行單']; 
+                    return ['一般施工單', '變電站申請', '離架作業', '天花板申請']; 
+                },
+                shownMonths() {
+                    return [-1, 0, 1].map(offset => new Date(this.currentYear, this.currentMonth + offset, 1)).map(d => [d.getFullYear(), d.getMonth()]);
+                },
+                threeMonthsGrids() { return this.shownMonths.map(([y, m]) => this.generateMonthGrid(y, m, this.filteredTasks)); },
+                trackRooms() {
+                    // 每週的高度取「全部／AP7／F25」裡最高的，切換工地時月曆大小才不會變
+                    const choices = this.siteOptions.map(o => this.searchedTasks.filter(t => o.value === 'all' || t.site === o.value));
+                    return this.shownMonths.map(([y, m]) => {
+                        const grids = choices.map(tasks => this.toWeeks(this.generateMonthGrid(y, m, tasks)));
+                        return grids[0].map((_, w) => Math.max(...grids.flatMap(weeks => weeks[w].map(day => day.maxTrack + 1))));
+                    });
+                },
+                hasActiveFilters() {
+                    const f = this.activeFilters;
+                    return f.keyword !== '' || f.startDate !== '' || f.endDate !== '' || 
+                           f.contractor !== '' || f.manager !== '' || 
+                           f.phase !== '' || f.status !== 'all';
+                },
+                filteredTasks() {
+                    return this.searchedTasks.filter(t => this.siteFilter === 'all' || t.site === this.siteFilter);
+                },
+                searchedTasks() {
+                    return this.allTasksFlat.filter(t => {
+                        const af = this.activeFilters;
+                        let isCompleted = this.isTaskCompleted(t);
+                        if (af.status === 'active' && isCompleted) return false;
+                        if (af.status === 'completed' && !isCompleted) return false;
+                        if (af.startDate && t.endDate < af.startDate) return false;
+                        if (af.endDate && t.startDate > af.endDate) return false;
+                        if (af.contractor && t.contractor !== af.contractor) return false;
+                        if (af.manager) { if (!t.managers || !t.managers.includes(af.manager)) return false; }
+                        if (af.phase) {
+                            let locs = this.getLocations(t);
+                            if (!locs.some(l => l.phase === af.phase)) return false;
+                        }
+                        if (af.keyword) {
+                            const kw = af.keyword.toLowerCase();
+                            const matchText = `${t.mainCategory} ${t.location} ${t.remark || ''} ${t.contractor || ''}`.toLowerCase();
+                            if (!matchText.includes(kw)) return false;
+                        }
+                        return true;
+                    });
+                },
+                activeTasks() {
+                    let active = this.filteredTasks.filter(t => !this.isTaskCompleted(t));
+                    active.sort((a, b) => {
+                        if (this.sortBy === 'contractor') {
+                            let cA = a.contractor || ''; let cB = b.contractor || '';
+                            if (cA !== cB) return cA.localeCompare(cB);
+                            return a.startDate.localeCompare(b.startDate);
+                        } else {
+                            return this.sortTasksFn(a, b);
+                        }
+                    });
+                    return active;
+                },
+                visibleActiveTasks() { return this.activeTasks.slice(0, this.visibleLimit); },
+                selectedDayTasks() {
+                    const ds = this.selectedDate;
+                    if (!ds) return [];
+                    return this.filteredTasks
+                        .filter(t => t.startDate <= ds && t.endDate >= ds && this.isWorkDayFor(t, ds))
+                        .sort(this.sortTasksFn);
+                },
+                selectedWeek() {
+                    if (!this.selectedDate) return [];
+                    const [y, m, d] = this.selectedDate.split('-').map(Number);
+                    const base = new Date(y, m - 1, d);
+                    base.setDate(base.getDate() - base.getDay());
+                    return Array.from({ length: 7 }, (_, i) => {
+                        const x = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+                        return this.toDateStr(x);
+                    });
+                },
+                // 資訊卡左右滑用：前一天、當天、隔天三張卡並排，滑的時候旁邊那張已經畫好
+                panelDays() {
+                    if (!this.selectedDate) return [];
+                    const [y, m, d] = this.selectedDate.split('-').map(Number);
+                    return [-1, 0, 1].map(off => {
+                        const x = new Date(y, m - 1, d + off);
+                        const date = this.toDateStr(x);
+                        const base = new Date(x.getFullYear(), x.getMonth(), x.getDate() - x.getDay());
+                        const week = Array.from({ length: 7 }, (_, i) => this.toDateStr(new Date(base.getFullYear(), base.getMonth(), base.getDate() + i)));
+                        const tasks = this.filteredTasks.filter(t => t.startDate <= date && t.endDate >= date && this.isWorkDayFor(t, date)).sort(this.sortTasksFn);
+                        return { off, date, week, tasks, title: { date: `${x.getMonth() + 1}月${x.getDate()}日`, weekday: `週${this.weekdayLabels[x.getDay()]}` } };
+                    });
+                },
+                panelTitle() {
+                    if (!this.selectedDate) return {};
+                    const [y, m, d] = this.selectedDate.split('-').map(Number);
+                    const w = this.weekdayLabels[new Date(y, m - 1, d).getDay()];
+                    return { date: `${m}月${d}日`, weekday: `週${w}` };
+                },
+                completedTasks() {
+                    let completed = this.filteredTasks.filter(t => this.isTaskCompleted(t));
+                    completed.sort((a, b) => b.endDate.localeCompare(a.endDate));
+                    return completed;
+                },
+                visibleCompletedTasks() {
+                    let visibleList = [];
+                    if (this.hasActiveFilters && this.activeFilters.status !== 'active') {
+                        visibleList = this.completedTasks;
+                    } else if (this.historyVisibleLimit > 0) {
+                        visibleList = this.completedTasks.slice(0, this.historyVisibleLimit);
+                    }
+                    if (this.forcedVisibleTaskId) {
+                        const forcedTask = this.completedTasks.find(t => t.id === this.forcedVisibleTaskId);
+                        if (forcedTask && !visibleList.find(t => t.id === forcedTask.id)) visibleList.unshift(forcedTask);
+                    }
+                    return visibleList;
+                }
+            },
+            watch: {
+                selectedDate(ds) {
+                    // 點日期時資訊卡跟著那一週；左右滑換日時卡留在原地，不跳到別週
+                    if (!this._swipeShift) {
+                        this.panelAnchor = ds;
+                        // 點了別天就重新照那天的卡決定高度
+                        nextTick(() => { const box = this.carouselEl(); if (box) box.style.minHeight = ''; });
+                    }
+                    this._swipeShift = false;
+                    if (!ds) return;
+                    const [y, m, d] = ds.split('-').map(Number);
+                    [-1, 0, 1].forEach(off => { const x = new Date(y, m - 1, d + off); this.fetchMonthFromFirebase(x.getFullYear(), x.getMonth()); });
+                }
+            },
+            mounted() {
+                window.addEventListener('online', () => this.isOnline = true);
+                window.addEventListener('offline', () => this.isOnline = false);
+                window.addEventListener('touchstart', this.handleGlobalTouchStart, { passive: true });
+                window.addEventListener('touchmove', this.handleGlobalTouchMove, { passive: true });
+                window.addEventListener('wheel', this.handleGlobalWheel, { passive: true });
+                window.addEventListener('scroll', () => this.trimSpacer(), { passive: true });
+
+                onAuthStateChanged(auth, (user) => { this.user = user; });
+
+                performance.mark('vue-mounted');
+                matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { this.paper = pageColor(); });
+                // 月曆一掛上就收掉底色、把朱印圈移到月曆中間；工項和設定都讀好才收掉圈、工項淡入
+                const settingsReady = this.loadSettings();
+                const calendarReady = this.loadSurroundingMonths(this.currentYear, this.currentMonth);
+                this.refreshWeather();
+                setInterval(this.tickSky, 60000);
+                document.addEventListener('visibilitychange', this.tickSky);
+                nextTick(() => {
+                    window.bootRing?.attach(this.$refs.monthNav);
+                    document.getElementById('boot')?.classList.add('done');
+                    // 天空圖比較吃效能，等月曆先畫出來的下一格再畫
+                    requestAnimationFrame(() => requestAnimationFrame(() => this.startSky()));
+                });
+                Promise.allSettled([settingsReady, calendarReady]).then(() => {
+                    performance.mark('calendar-data-ready');
+                    this.tasksReady = true;
+                    window.bootRing?.done();
+                });
+            },
+            methods: {
+                startSky() {
+                    const canvas = this.$refs.skyCanvas;
+                    canvas.style.opacity = '0';
+                    const painter = mountSky(canvas, this.sky.scene, this.skyStage);
+                    performance.mark('sky-mounted');
+                    requestAnimationFrame(() => { canvas.style.opacity = '1'; });
+                    if (painter) {
+                        this.$watch('sky', sky => painter.update(sky.scene));
+                        this.$watch('skyStage', stage => painter.setStage(stage));
+                    }
+                },
+                setSiteFilter(value) {
+                    this.siteFilter = value;
+                    try { localStorage.setItem(SITE_FILTER_KEY, value); } catch (e) { return; }
+                },
+                async setSkyStage(stage) {
+                    const previous = this.skyStage;
+                    this.skyStage = stage;
+                    try { await setDoc(SETTINGS_DOC, { skyStage: stage }, { merge: true }); }
+                    catch (e) { this.skyStage = previous; alert('廠房外觀沒有存成功，請檢查網路。'); }
+                },
+                tickSky() {
+                    if (document.hidden) return;
+                    this.now = skyNow();
+                    if (this.weather && Date.now() - this.weather.fetchedAt > WEATHER_MAX_AGE) this.refreshWeather();
+                },
+                async refreshWeather() {
+                    if (!this.weather) this.weatherStatus = 'loading';
+                    try {
+                        this.place = await locate();
+                        this.weather = await fetchWeather(this.place);
+                        this.weatherStatus = 'ok';
+                    } catch (e) {
+                        this.weather = null;
+                        this.weatherStatus = e.code === 1 ? 'denied' : 'error';
+                    }
+                },
+                async loadSettings() {
+                    try {
+                        const snap = await getDoc(SETTINGS_DOC);
+                        if (snap.exists()) {
+                            const data = snap.data();
+                            if (Array.isArray(data.contractors)) this.settings.contractors = data.contractors;
+                            if (Array.isArray(data.managers)) this.settings.managers = data.managers;
+                            if (STAGES.some(s => s.value === data.skyStage)) this.skyStage = data.skyStage;
+                        }
+                    } catch (e) {
+                        console.warn('讀不到包商／管理職設定，先用預設清單：', e.code || e);
+                    }
+                },
+                async saveSettings(next) {
+                    this.isSavingSettings = true;
+                    try {
+                        await setDoc(SETTINGS_DOC, { contractors: next.contractors, managers: next.managers, updatedAt: serverTimestamp() }, { merge: true });
+                        this.settings = next;
+                        return true;
+                    } catch (e) {
+                        this.managerForm.error = e.code === 'permission-denied'
+                            ? '沒有寫入權限：需要在 Firebase 加上 settings 的規則。'
+                            : '儲存失敗，請檢查網路。';
+                        return false;
+                    } finally { this.isSavingSettings = false; }
+                },
+                openManager(kind) {
+                    this.managerForm = { name: '', color: COLOR_PALETTE[0], error: '' };
+                    this.managerPanel = kind;
+                },
+                async addListItem() {
+                    const name = this.managerForm.name.trim();
+                    this.managerForm.error = '';
+                    if (!name) { this.managerForm.error = '請輸入名稱。'; return; }
+                    const next = { contractors: [...this.settings.contractors], managers: [...this.settings.managers] };
+                    if (this.managerPanel === 'contractor') {
+                        if (next.contractors.some(c => c.name === name)) { this.managerForm.error = '這個包商已經在清單裡。'; return; }
+                        next.contractors.push({ name, color: this.managerForm.color });
+                    } else {
+                        if (next.managers.includes(name)) { this.managerForm.error = '這個管理職已經在清單裡。'; return; }
+                        next.managers.push(name);
+                    }
+                    if (await this.saveSettings(next)) this.managerForm.name = '';
+                },
+                async removeListItem(name) {
+                    if (!confirm(`確定要從清單刪除「${name}」嗎？已排定的工項不會受影響。`)) return;
+                    this.managerForm.error = '';
+                    const next = {
+                        contractors: this.managerPanel === 'contractor' ? this.settings.contractors.filter(c => c.name !== name) : [...this.settings.contractors],
+                        managers: this.managerPanel === 'manager' ? this.settings.managers.filter(m => m !== name) : [...this.settings.managers]
+                    };
+                    await this.saveSettings(next);
+                },
+                sortTasksFn(a, b) { return compareTasks(a, b); },
+                formatContractorName(name) {
+                    if (!name) return '未指定';
+                    let str = name.trim();
+                    if (str.length === 2) return str[0] + ' ' + str[1];
+                    return str;
+                },
+                getFullDateString(dateStr) {
+                    if (!dateStr) return '';
+                    const parts = dateStr.split('-');
+                    if (parts.length !== 3) return dateStr;
+                    const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+                    const days = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+                    return `${dateStr} ${days[d.getDay()]}`;
+                },
+                formatDateWithDay(dateStr) {
+                    if (!dateStr) return '';
+                    const parts = dateStr.split('-');
+                    if (parts.length !== 3) return dateStr;
+                    const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
+                    const days = ['日', '一', '二', '三', '四', '五', '六'];
+                    return `${parts[1]}/${parts[2]} (${days[d.getDay()]})`;
+                },
+                applyFilters() {
+                    this.activeFilters = JSON.parse(JSON.stringify(this.filters));
+                },
+                resetFilters() { 
+                    this.filters = { keyword: '', startDate: '', endDate: '', contractor: '', manager: '', phase: '', status: 'all' }; 
+                    this.applyFilters();
+                },
+                handleScroll() {
+                    const currentScrollPosition = window.pageYOffset || document.documentElement.scrollTop;
+                    if (currentScrollPosition <= 5) return;
+                    if (Math.abs(currentScrollPosition - this.lastScrollPosition) < 20) return;
+                    if (currentScrollPosition > this.lastScrollPosition) this.showHeader = false;
+                    this.lastScrollPosition = currentScrollPosition;
+                },
+                handleGlobalTouchStart(e) {
+                    this.mainTouchStartY = e.touches ? e.touches[0].clientY : e.clientY;
+                    this.isAtTopWhenTouchStarted = (window.scrollY <= 5);
+                },
+                handleGlobalTouchMove(e) {
+                    let currentY = e.touches ? e.touches[0].clientY : e.clientY;
+                    let deltaY = currentY - this.mainTouchStartY;
+                    if (this.isAtTopWhenTouchStarted && window.scrollY <= 5 && deltaY > 40) this.showHeader = true;
+                    else if (deltaY < -20) this.showHeader = false;
+                },
+                handleGlobalWheel(e) {
+                    if (window.scrollY <= 5 && e.deltaY < 0) this.showHeader = true;
+                    else if (e.deltaY > 0) this.showHeader = false;
+                },
+                handleTouchStart(e) {
+                    this.touchStartX = e.touches ? e.touches[0].clientX : e.clientX;
+                    this.touchStartY = e.touches ? e.touches[0].clientY : e.clientY;
+                    this._isSwiping = true;
+                    this._isVerticalScroll = null;
+                    if (this.$refs.swipeContainer) {
+                        this.$refs.swipeContainer.style.transition = 'none';
+                    }
+                },
+                handleTouchMove(e) {
+                    if (!this._isSwiping) return;
+                    const currentX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const currentY = e.touches ? e.touches[0].clientY : e.clientY;
+
+                    if (this._isVerticalScroll === null) {
+                        if (Math.abs(currentY - this.touchStartY) > Math.abs(currentX - this.touchStartX)) {
+                            this._isVerticalScroll = true;
+                            this._isSwiping = false;
+                            return;
+                        } else {
+                            this._isVerticalScroll = false;
+                        }
+                    }
+
+                    if (this._isVerticalScroll) return;
+
+                    this._deltaX = currentX - this.touchStartX;
+
+                    if (!this._ticking) {
+                        this._ticking = true;
+                        requestAnimationFrame(() => {
+                            if (this._isSwiping && this.$refs.swipeContainer) {
+                                this.$refs.swipeContainer.style.transform = `translateX(calc(-33.333333% + ${this._deltaX}px))`;
+                            }
+                            this._ticking = false;
+                        });
+                    }
+                },
+                handleTouchEnd() {
+                    if (!this._isSwiping) return;
+                    this._isSwiping = false;
+                    if (Math.abs(this._deltaX) > 8) this.suppressClickUntil = Date.now() + 400;
+                    const threshold = 50; 
+
+                    if (this._deltaX > threshold) {
+                        this.executeSwipeAnimation(-1);
+                    } else if (this._deltaX < -threshold) {
+                        this.executeSwipeAnimation(1);
+                    } else {
+                        if (this.$refs.swipeContainer) {
+                            this.$refs.swipeContainer.style.transition = 'transform 0.3s ease-out';
+                            this.$refs.swipeContainer.style.transform = 'translateX(-33.333333%)';
+                        }
+                    }
+                    this._deltaX = 0;
+                },
+                handleMouseDown(e) { this.handleTouchStart(e); },
+                handleMouseMove(e) { if(this._isSwiping) this.handleTouchMove(e); },
+                handleMouseUp() { this.handleTouchEnd(); },
+                handleMouseLeave() { if(this._isSwiping) this.handleTouchEnd(); },
+
+                generateMonthGrid(targetYear, targetMonth, tasks) {
+                    const firstDay = new Date(targetYear, targetMonth, 1).getDay();
+                    const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+                    let monthTasks = tasks.filter(task => {
+                        let [sY, sM, sD] = task.startDate.split('-');
+                        let tStart = new Date(sY, sM - 1, sD);
+                        let [eY, eM, eD] = task.endDate.split('-');
+                        let tEnd = new Date(eY, eM - 1, eD);
+                        let mStart = new Date(targetYear, targetMonth, 1);
+                        let mEnd = new Date(targetYear, targetMonth, daysInMonth, 23, 59, 59);
+                        return tEnd >= mStart && tStart <= mEnd;
+                    });
+                    monthTasks.sort(this.sortTasksFn);
+
+                    const weekday = day => new Date(targetYear, targetMonth, day).getDay();
+                    const dateOf = day => `${targetYear}-${String(targetMonth + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    const dayInMonth = value => { const [y, m, d] = value.split('-'); return Math.round((new Date(y, m - 1, d) - new Date(targetYear, targetMonth, 1)) / 86400000) + 1; };
+
+                    // 放假日的名稱佔第一層；工項每週各自往上排，遇到放假日就從第二層開始
+                    let trackUsage = Array.from({ length: 31 }, (_, i) => holidayName(dateOf(i + 1)) ? { 0: 'holiday' } : {});
+                    const segments = [];
+                    monthTasks.forEach(task => {
+                        const last = Math.min(daysInMonth, dayInMonth(task.endDate));
+                        for (let start = Math.max(1, dayInMonth(task.startDate)), end; start <= last; start = end + 1) {
+                            end = Math.min(last, start + 6 - weekday(start));
+                            const workDays = [];
+                            for (let day = start; day <= end; day++) {
+                                if ((weekday(day) !== 6 || task.includeSaturday) && (weekday(day) !== 0 || task.includeSunday)) workDays.push(day - 1);
+                            }
+                            segments.push({ id: task.id, moved: !!task.sortKey, days: workDays });
+                        }
+                    });
+                    placeInTracks(segments, trackUsage);
+
+                    let days = [];
+                    for (let i = 0; i < firstDay; i++) days.push({ day: null, dateStr: null, tracks: {}, maxTrack: -1 });
+                    for (let i = 1; i <= daysInMonth; i++) {
+                        const dateStr = dateOf(i), holiday = holidayName(dateStr);
+                        const d = new Date(targetYear, targetMonth, i);
+                        let dayData = { day: i, dateStr: dateStr, isWeekend: d.getDay() === 0 || d.getDay() === 6, holiday, tracks: {}, maxTrack: holiday ? 0 : -1 };
+                        let dayUsage = trackUsage[i-1];
+                        for (let trackIndex in dayUsage) {
+                            let task = monthTasks.find(t => t.id === dayUsage[trackIndex]);
+                            if (task) {
+                                let idx = parseInt(trackIndex);
+                                if (idx > dayData.maxTrack) dayData.maxTrack = idx;
+                                
+                                let isTodayCompleted = task.completedDays && task.completedDays.includes(dateStr);
+                                const isDone = task.isSuspended || task.isCompleted || dateStr < this.todayStr || isTodayCompleted;
+                                const opensSegment = d.getDay() === 0 || i === 1 || trackUsage[i - 2][idx] !== task.id;
+                                const closesSegment = d.getDay() === 6 || i === daysInMonth || trackUsage[i][idx] !== task.id;
+                                const isTextVisible = opensSegment;
+                                let spanDays = 1;
+                                while (opensSegment && i + spanDays <= daysInMonth && weekday(i + spanDays) !== 0 && trackUsage[i + spanDays - 1][idx] === task.id) spanDays++;
+                                const classes = [
+                                    this.getContractorColor(task.contractor), isDone ? 'cdone' : '',
+                                    opensSegment ? 'rounded-l-full left-[2px]' : 'left-0', closesSegment ? 'rounded-r-full right-[2px]' : '-right-px',
+                                    'pl-2'
+                                ].join(' ');
+                                dayData.tracks[idx] = { task, spanDays, isDone, isMulti: task.startDate !== task.endDate, _calendarClasses: classes, isTextVisible };
+                            }
+                        }
+                        days.push(dayData);
+                    }
+                    return days;
+                },
+                async loadSurroundingMonths(year, month, onMonth) {
+                    let prevY = year, prevM = month - 1;
+                    if (prevM < 0) { prevM = 11; prevY--; }
+                    let nextY = year, nextM = month + 1;
+                    if (nextM > 11) { nextM = 0; nextY++; }
+                    await Promise.all([this.fetchMonthFromFirebase(prevY, prevM), this.fetchMonthFromFirebase(year, month), this.fetchMonthFromFirebase(nextY, nextM)].map(p => onMonth ? p.finally(onMonth) : p));
+                },
+                async fetchMonthFromFirebase(year, month) {
+                    let mStr = String(month + 1).padStart(2, '0');
+                    let monthKey = `${year}-${mStr}`;
+                    if (this.loadedMonths.includes(monthKey)) return;
+                    
+                    let startStr = `${year}-${mStr}-01`;
+                    let lastDay = new Date(year, month + 1, 0).getDate();
+                    let endStr = `${year}-${mStr}-${lastDay}`;
+
+                    this.isLoadingHistory = true;
+                    try {
+                        const snapshots = await Promise.all(SITES.map(site => {
+                            const q = query(collection(db, SITE_COLLECTIONS[site]), where("endDate", ">=", startStr), where("endDate", "<=", endStr));
+                            return getDocs(q).then(snapshot => ({ site, snapshot }));
+                        }));
+                        let monthData = [];
+                        snapshots.forEach(({ site, snapshot }) => {
+                            snapshot.forEach(d => {
+                                monthData.push({ id: d.id, ...d.data(), site, expanded: false, showCompleteOptions: false });
+                            });
+                        });
+                        this.tasksByMonth[monthKey] = monthData;
+                        this.tasksByMonth = { ...this.tasksByMonth };
+                        this.loadedMonths.push(monthKey);
+                    } finally { this.isLoadingHistory = false; }
+                },
+                updateLocalCache(taskId, newData, isDelete = false) {
+                    let updated = false;
+                    for (let monthKey in this.tasksByMonth) {
+                        let idx = this.tasksByMonth[monthKey].findIndex(t => t.id === taskId);
+                        if (idx > -1) {
+                            if (isDelete) {
+                                this.tasksByMonth[monthKey].splice(idx, 1);
+                            } else {
+                                this.tasksByMonth[monthKey][idx] = { ...this.tasksByMonth[monthKey][idx], ...newData };
+                            }
+                            updated = true;
+                        }
+                    }
+                    if (!updated && !isDelete && newData) {
+                        let [y, m] = newData.startDate.split('-');
+                        let monthKey = `${y}-${m}`;
+                        if (!this.tasksByMonth[monthKey]) this.tasksByMonth[monthKey] = [];
+                        this.tasksByMonth[monthKey].push({ id: taskId, ...newData, expanded: false, showCompleteOptions: false });
+                    }
+                    this.tasksByMonth = { ...this.tasksByMonth };
+                },
+                async startExport() {
+                    // 匯出用的 Excel 工具很大（約 420 KB），按匯出時才下載
+                    if (!window.XLSX) {
+                        try {
+                            await new Promise((resolve, reject) => document.head.append(Object.assign(document.createElement('script'), { src: 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js', onload: resolve, onerror: reject })));
+                        } catch (e) { return alert('匯出工具下載失敗，請檢查網路後再試一次。'); }
+                    }
+                    this.exportExcel();
+                },
+                exportExcel() {
+                    if (this.filteredTasks.length === 0) return alert('目前沒有篩選出任何資料可供匯出！');
+                    let exportList = [...this.filteredTasks].sort((a, b) => a.startDate.localeCompare(b.startDate));
+                    
+                    // 依照圖檔欄位格式建立表頭
+                    let sheet2Data = [
+                        ['日期', '星期', '廠別', '包商/班組', '廠/工', '大樓', '樓層', '施作細項', '備註']
+                    ];
+                    
+                    let dailyMap = {};
+                    exportList.forEach(task => {
+                        if (!task.startDate || !task.endDate) return;
+                        let [sY, sM, sD] = task.startDate.split('-');
+                        let tStart = new Date(sY, sM - 1, sD);
+                        let [eY, eM, eD] = task.endDate.split('-');
+                        let tEnd = new Date(eY, eM - 1, eD);
+                        let curDate = new Date(tStart);
+                        
+                        while (curDate <= tEnd) {
+                            let dayOfWeek = curDate.getDay();
+                            let isWorkDay = true;
+                            if (dayOfWeek === 6 && !task.includeSaturday) isWorkDay = false;
+                            if (dayOfWeek === 0 && !task.includeSunday) isWorkDay = false;
+                            
+                            if (isWorkDay) {
+                                let y = curDate.getFullYear();
+                                let m = String(curDate.getMonth() + 1).padStart(2, '0');
+                                let d = String(curDate.getDate()).padStart(2, '0');
+                                let dateStr = `${y}-${m}-${d}`;
+                                
+                                if (!dailyMap[dateStr]) dailyMap[dateStr] = [];
+                                dailyMap[dateStr].push(task);
+                            }
+                            curDate.setDate(curDate.getDate() + 1);
+                        }
+                    });
+                    
+                    let allDates = Object.keys(dailyMap).sort();
+                    const dayNames = ['日', '一', '二', '三', '四', '五', '六'];
+                    
+                    let merges = [];
+                    let currentRow = 1; // 第一列為表頭，資料從 index 1 開始
+                    let rowStyles = {};
+                    let cellColors = {};
+                    const dayFirstRows = new Set();
+                    const dayLastRows = new Set();
+                    
+                    allDates.forEach((dateStr, dayIndex) => {
+                        let tasksOnDay = dailyMap[dateStr];
+                        
+                        // 將每天的項目依照包商排序，看起來較整齊
+                        tasksOnDay.sort((a, b) => {
+                            let cA = a.contractor || '';
+                            let cB = b.contractor || '';
+                            return cA.localeCompare(cB);
+                        });
+                        
+                        let dObj = new Date(dateStr);
+                        let dateDisplay = `${dObj.getMonth() + 1}月${dObj.getDate()}日`;
+                        let dayDisplay = dayNames[dObj.getDay()];
+                        
+                        let startRow = currentRow;
+                        // 依照圖檔設計，同一天的背景色要一致，且天數區塊交替 (白、灰、白、灰)
+                        let bgColor = dayIndex % 2 === 0 ? "FFFFFF" : "F2F2F2";
+                        
+                        tasksOnDay.forEach((t, idx) => {
+                            let locs = this.getLocations(t);
+                            // 轉換「廠區」為「廠」，「工區」為「工」
+                            let phases = locs.map(l => l.phase === '廠區' ? '廠' : '工').join('\n');
+                            let buildings = locs.map(l => l.building).join('\n');
+                            let floors = locs.map(l => l.floor !== '無' ? l.floor : '').filter(f => f).join('\n');
+                            
+                            // 施作細項：若有細項則合併，否則顯示主要工項
+                            let subItems = t.subItems && t.subItems.length > 0 ? t.subItems.join('、') : (t.mainCategory || '');
+                            let remark = (t.remark || '').replace(/\n/g, ' ');
+                            
+                            sheet2Data.push([
+                                idx === 0 ? dateDisplay : '',
+                                idx === 0 ? dayDisplay : '',
+                                t.site || '',
+                                t.contractor || '',
+                                phases,
+                                buildings,
+                                floors,
+                                subItems,
+                                remark
+                            ]);
+                            
+                            rowStyles[currentRow] = bgColor;
+                            
+                            // 圖檔中「廠」字為紅色
+                            if (phases.includes('廠')) {
+                                cellColors[`${currentRow},4`] = "FF0000"; // Column 4 是 '廠/工'
+                            }
+                            
+                            currentRow++;
+                        });
+                        
+                        let endRow = currentRow - 1;
+                        dayFirstRows.add(startRow);
+                        dayLastRows.add(endRow);
+                        if (endRow > startRow) {
+                            merges.push({ s: { r: startRow, c: 0 }, e: { r: endRow, c: 0 } });
+                            merges.push({ s: { r: startRow, c: 1 }, e: { r: endRow, c: 1 } });
+                        }
+                    });
+
+                    const ROW_OFFSET = 1;
+                    const COL_OFFSET = 1;
+                    const FONT_SIZE = 14;
+                    const ROW_HEIGHT = 60;
+                    const lastCol = sheet2Data[0].length - 1;
+                    const lastRow = sheet2Data.length - 1;
+
+                    const wb = XLSX.utils.book_new();
+                    const ws2 = XLSX.utils.aoa_to_sheet(sheet2Data, { origin: { r: ROW_OFFSET, c: COL_OFFSET } });
+                    ws2['!merges'] = merges.map(m => ({
+                        s: { r: m.s.r + ROW_OFFSET, c: m.s.c + COL_OFFSET },
+                        e: { r: m.e.r + ROW_OFFSET, c: m.e.c + COL_OFFSET }
+                    }));
+
+                    const line = (style, rgb = "000000") => ({ style, color: { rgb } });
+                    const DAY_LINE = line("medium");
+                    const INNER_LINE = line("thin", "D9D9D9");
+                    const COL_LINE = line("thin");
+
+                    const cellBorder = (R, C) => {
+                        const isHeader = R === 0;
+                        return {
+                            left: C === 0 ? DAY_LINE : COL_LINE,
+                            right: C === lastCol ? DAY_LINE : COL_LINE,
+                            top: isHeader || dayFirstRows.has(R) ? DAY_LINE : INNER_LINE,
+                            bottom: isHeader || R === lastRow || dayLastRows.has(R) ? DAY_LINE : INNER_LINE
+                        };
+                    };
+
+                    for (let R = 0; R <= lastRow; ++R) {
+                        for (let C = 0; C <= lastCol; ++C) {
+                            const cellRef = XLSX.utils.encode_cell({ r: R + ROW_OFFSET, c: C + COL_OFFSET });
+                            if (!ws2[cellRef]) ws2[cellRef] = { t: 's', v: '' };
+                            if (R === 0) {
+                                ws2[cellRef].s = {
+                                    font: { sz: FONT_SIZE, bold: true, color: { rgb: "000000" } },
+                                    fill: { fgColor: { rgb: "D9D9D9" } },
+                                    alignment: { horizontal: "left", vertical: "center", wrapText: true },
+                                    border: cellBorder(R, C)
+                                };
+                            } else {
+                                const isRed = cellColors[`${R},${C}`] === "FF0000";
+                                ws2[cellRef].s = {
+                                    font: { sz: FONT_SIZE, color: { rgb: isRed ? "FF0000" : "000000" } },
+                                    fill: { fgColor: { rgb: rowStyles[R] || "FFFFFF" } },
+                                    alignment: { horizontal: "left", vertical: "top", wrapText: true },
+                                    border: cellBorder(R, C)
+                                };
+                            }
+                        }
+                    }
+                    ws2['!ref'] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: lastRow + ROW_OFFSET, c: lastCol + COL_OFFSET } });
+
+                    ws2['!cols'] = [
+                        { wch: 4 },  // 左側留白
+                        { wch: 12 }, // 日期
+                        { wch: 7 },  // 星期
+                        { wch: 7 },  // 廠別
+                        { wch: 13 }, // 包商/班組
+                        { wch: 9 },  // 廠/工
+                        { wch: 12 }, // 大樓
+                        { wch: 12 }, // 樓層
+                        { wch: 28 }, // 施作細項
+                        { wch: 44 }  // 備註
+                    ];
+                    ws2['!rows'] = [{ hpt: 15 }, ...sheet2Data.map(() => ({ hpt: ROW_HEIGHT }))];
+
+                    XLSX.utils.book_append_sheet(wb, ws2, "每日排程");
+                    XLSX.writeFile(wb, `${this.siteFilter === 'all' ? '全部' : this.siteFilter}現場排程表_${this.todayStr}.xlsx`);
+                },
+                isTaskCompleted(task) { return task.isCompleted || task.isSuspended || task.endDate < this.todayStr; },
+                getContractorColor(contractor) {
+                    let name = (contractor || '').trim(); return this.mutedColor(this.contractorColorMap[name] || 'bg-slate-400');
+                },
+                mutedColor(cls) {
+                    // 只在顯示時調淡，資料庫裡的設定不動
+                    return (COLOR_PALETTE.includes(cls) || cls === 'bg-slate-400') ? 'c' + cls : cls;
+                },
+                getLocations(task) { return task.locations || [{ phase: '廠區', building: task.building, floor: task.floor }]; },
+                expandHistory() {
+                    this.historyVisibleLimit += 10;
+                    if (this.completedTasks.length < this.historyVisibleLimit) {
+                        this.historyFetchCursor.month--;
+                        if (this.historyFetchCursor.month < 0) {
+                            this.historyFetchCursor.month = 11;
+                            this.historyFetchCursor.year--;
+                        }
+                        this.fetchMonthFromFirebase(this.historyFetchCursor.year, this.historyFetchCursor.month);
+                    }
+                },
+                loadMore() { this.visibleLimit += 10; },
+                hideCompletedTasks() { 
+                    this.historyVisibleLimit = 0; 
+                    this.forcedVisibleTaskId = null; 
+                    this.historyFetchCursor = { year: this.currentYear, month: this.currentMonth };
+                },
+                async handleLogin() {
+                    this.isLoggingIn = true; this.loginForm.error = '';
+                    try { await signInWithEmailAndPassword(auth, this.loginForm.email, this.loginForm.password); this.showLoginModal = false; }
+                    catch (e) { this.loginForm.error = "錯誤。"; } finally { this.isLoggingIn = false; }
+                },
+                handleLogout() { signOut(auth); },
+                openNewModal() {
+                    this.editingTaskId = null;
+                    this.newTask = {
+                        site: this.siteFilter === 'all' ? '' : this.siteFilter,
+                        startDate: this.todayStr, days: 1, locations: [{ phase: '廠區', building: 'FAB', floor: '' }], 
+                        contractor: '', managers: [''], includeSaturday: false, includeSunday: false,
+                        mainCategory: '', remark: '', subItems: [], permits: [], completedDays: []
+                    };
+                    this.showModal = true;
+                },
+                openEditModal(task) {
+                    this.editingTaskId = task.id;
+                    this.newTask = { 
+                        ...task, 
+                        locations: task.locations && task.locations.length > 0 ? JSON.parse(JSON.stringify(task.locations)) : [{ phase: '廠區', building: task.building, floor: task.floor }],
+                        managers: task.managers && task.managers.length > 0 ? [...task.managers] : [''],
+                        remark: task.remark || '', permits: task.permits ? [...task.permits] : [],
+                        completedDays: task.completedDays ? [...task.completedDays] : []
+                    };
+                    this.showModal = true;
+                },
+                duplicateTask(task) {
+                    this.editingTaskId = null;
+                    this.newTask = {
+                        site: task.site,
+                        startDate: task.startDate,
+                        days: task.days,
+                        locations: task.locations && task.locations.length > 0 ? JSON.parse(JSON.stringify(task.locations)) : [{ phase: '廠區', building: task.building, floor: task.floor }],
+                        contractor: task.contractor || '',
+                        managers: task.managers && task.managers.length > 0 ? [...task.managers] : [''],
+                        includeSaturday: task.includeSaturday || false,
+                        includeSunday: task.includeSunday || false,
+                        mainCategory: task.mainCategory || '',
+                        remark: task.remark || '',
+                        subItems: task.subItems ? [...task.subItems] : [],
+                        permits: task.permits ? [...task.permits] : [],
+                        completedDays: [] 
+                    };
+                    this.showModal = true;
+                },
+                handleCategoryChange() {
+                    this.newTask.subItems = []; this.newTask.permits = [];
+                    if (this.newTask.mainCategory === '物料運送') this.newTask.permits = ['車輛進廠放行單', '物料進出放行單'];
+                },
+                calculateEndDate(start, days, incSat, incSun) {
+                    let [y, m, d] = start.split('-'); let date = new Date(y, m - 1, d);
+                    let totalDays = parseInt(days, 10); let count = 1; 
+                    while (count < totalDays) {
+                        date.setDate(date.getDate() + 1); let dayOfWeek = date.getDay(); let isWorkDay = true;
+                        if (dayOfWeek === 6 && !incSat) isWorkDay = false; if (dayOfWeek === 0 && !incSun) isWorkDay = false; 
+                        if (isWorkDay) count++;
+                    }
+                    let ey = date.getFullYear(); let em = String(date.getMonth() + 1).padStart(2, '0'); let ed = String(date.getDate()).padStart(2, '0');
+                    return `${ey}-${em}-${ed}`;
+                },
+                hasTodayCompleted(task) {
+                    return task.completedDays && task.completedDays.includes(this.todayStr);
+                },
+                async toggleTodayComplete(task) {
+                    if (!this.user) return;
+                    let completedDays = task.completedDays ? [...task.completedDays] : [];
+                    const idx = completedDays.indexOf(this.todayStr);
+                    if (idx > -1) {
+                        completedDays.splice(idx, 1);
+                        try {
+                            await updateDoc(taskRef(task), { completedDays });
+                            this.updateLocalCache(task.id, { completedDays, showCompleteOptions: false });
+                        } catch (e) { alert("更新失敗"); }
+                    } else {
+                        completedDays.push(this.todayStr); 
+                        
+                        if (this.todayStr >= task.endDate) {
+                            try {
+                                await updateDoc(taskRef(task), { completedDays, isCompleted: true, completedDate: this.todayStr });
+                                this.updateLocalCache(task.id, { completedDays, isCompleted: true, completedDate: this.todayStr, showCompleteOptions: false });
+                            } catch (e) { alert("更新失敗"); }
+                        } else {
+                            try {
+                                await updateDoc(taskRef(task), { completedDays });
+                                this.updateLocalCache(task.id, { completedDays, showCompleteOptions: false });
+                            } catch (e) { alert("更新失敗"); }
+                        }
+                    }
+                },
+                async toggleCompleteStatus(task) {
+                    if (!this.user) return;
+                    const next = !task.isCompleted;
+                    try {
+                        await updateDoc(taskRef(task), { isCompleted: next, completedDate: next ? this.todayStr : null });
+                        this.updateLocalCache(task.id, { isCompleted: next, completedDate: next ? this.todayStr : null, showCompleteOptions: false });
+                    } catch (e) { alert("更新失敗"); }
+                },
+                async toggleSuspendStatus(task) {
+                    if (!this.user) return;
+                    const next = !task.isSuspended;
+                    let reason = next ? prompt("請輸入停工原因：") : null;
+                    if (next && !reason) return;
+                    try {
+                        await updateDoc(taskRef(task), { isSuspended: next, suspendReason: reason, suspendDate: next ? this.todayStr : null, isCompleted: false });
+                        this.updateLocalCache(task.id, { isSuspended: next, suspendReason: reason, suspendDate: next ? this.todayStr : null, isCompleted: false });
+                    } catch (e) { alert("更新失敗"); }
+                },
+                canToggleComplete(task) { if (task.isCompleted) return task.completedDate === this.todayStr; return !task.isSuspended; },
+                canToggleSuspend(task) { if (task.isSuspended) return task.suspendDate === this.todayStr; return !task.isCompleted; },
+                async confirmDelete(task) { 
+                    if (this.user && confirm(`確定要刪除「${task.mainCategory}」嗎？`)) {
+                        try {
+                            await deleteDoc(taskRef(task));
+                            this.updateLocalCache(task.id, null, true);
+                        } catch (e) { alert("刪除失敗"); }
+                    }
+                },
+                async saveTask() {
+                    if (!this.user) return alert('權限不足，請先登入。');
+                    if (!SITES.includes(this.newTask.site)) return alert('請勾選施工地點是 AP7 還是 F25。');
+                    const end = this.calculateEndDate(this.newTask.startDate, this.newTask.days, this.newTask.includeSaturday, this.newTask.includeSunday);
+                    let locationString = this.newTask.locations.map(l => `${l.phase} ${l.building}${l.floor!=='無'?' '+l.floor:''}`).join(' / ');
+                    const formattedData = {
+                        startDate: this.newTask.startDate, days: this.newTask.days, locations: JSON.parse(JSON.stringify(this.newTask.locations)),
+                        building: this.newTask.locations[0].building, floor: this.newTask.locations[0].floor, 
+                        site: this.newTask.site,
+                        contractor: this.newTask.contractor.trim(), managers: [...this.newTask.managers.filter(m => m.trim() !== '')], 
+                        includeSaturday: this.newTask.includeSaturday, includeSunday: this.newTask.includeSunday,
+                        mainCategory: this.newTask.mainCategory, remark: this.newTask.remark ? this.newTask.remark.trim() : '', 
+                        subItems: [...this.newTask.subItems], permits: [...this.newTask.permits],
+                        location: locationString, endDate: end,
+                        isCompleted: this.newTask.isCompleted || false, completedDate: this.newTask.completedDate || null,
+                        isSuspended: this.newTask.isSuspended || false, suspendReason: this.newTask.suspendReason || null, suspendDate: this.newTask.suspendDate || null,
+                        completedDays: this.newTask.completedDays || []
+                    };
+                    try {
+                        const original = this.editingTaskId ? this.allTasksFlat.find(t => t.id === this.editingTaskId) : null;
+                        // 拖過的順序：改了開始日就回到自動排，換工地要跟著搬過去
+                        if (original?.sortKey) {
+                            if (original.startDate !== formattedData.startDate) formattedData.sortKey = null;
+                            else if (original.site !== formattedData.site) formattedData.sortKey = { ...original.sortKey };
+                        }
+                        if (original && original.site === formattedData.site) {
+                            await updateDoc(taskRef(original), formattedData);
+                            this.updateLocalCache(original.id, formattedData);
+                        } else if (original) {
+                            await setDoc(doc(db, SITE_COLLECTIONS[formattedData.site], original.id), { ...formattedData, createdAt: original.createdAt || serverTimestamp() });
+                            await deleteDoc(taskRef(original));
+                            this.updateLocalCache(original.id, formattedData);
+                        } else {
+                            formattedData.createdAt = serverTimestamp();
+                            const docRef = await addDoc(collection(db, SITE_COLLECTIONS[formattedData.site]), formattedData);
+                            this.updateLocalCache(docRef.id, formattedData);
+                        }
+                        this.showModal = false;
+                        let [sy, sm] = this.newTask.startDate.split('-'); this.currentYear = parseInt(sy, 10); this.currentMonth = parseInt(sm, 10) - 1;
+                        this.loadSurroundingMonths(this.currentYear, this.currentMonth);
+                    } catch (e) { alert("儲存異常，請檢查網路。"); }
+                },
+                executeSwipeAnimation(direction) {
+                    const container = this.$refs.swipeContainer; if (!container) return;
+                    container.style.transition = 'transform 0.3s ease-out';
+                    container.style.transform = direction === 1 ? 'translateX(-66.66%)' : 'translateX(0%)';
+                    setTimeout(() => {
+                        this.changeMonth(direction);
+                        container.style.transition = 'none'; container.style.transform = 'translateX(-33.33%)';
+                    }, 300);
+                },
+                changeMonth(offset) {
+                    this.selectedDate = null;
+                    this.currentMonth += offset;
+                    if (this.currentMonth > 11) { this.currentMonth = 0; this.currentYear++; }
+                    else if (this.currentMonth < 0) { this.currentMonth = 11; this.currentYear--; }
+                    this.loadSurroundingMonths(this.currentYear, this.currentMonth);
+                },
+                scrollToTask(task) {
+                    if (this._isSwiping) return; 
+                    
+                    const targetTask = this.allTasksFlat.find(t => t.id === task.id);
+                    if (targetTask) {
+                        targetTask.expanded = true;
+                        
+                        let [y, m] = task.startDate.split('-');
+                        let monthKey = `${y}-${m}`;
+                        if (this.tasksByMonth[monthKey]) {
+                            let idx = this.tasksByMonth[monthKey].findIndex(t => t.id === task.id);
+                            if (idx > -1) {
+                                this.tasksByMonth[monthKey][idx].expanded = true;
+                                this.tasksByMonth = { ...this.tasksByMonth };
+                            }
+                        }
+                    }
+
+                    if (this.isTaskCompleted(task)) { 
+                        this.forcedVisibleTaskId = task.id; 
+                    } else {
+                        const taskIndex = this.activeTasks.findIndex(t => t.id === task.id);
+                        if (taskIndex !== -1 && taskIndex >= this.visibleLimit) this.visibleLimit = taskIndex + 5;
+                    }
+
+                    nextTick(() => {
+                        const el = document.getElementById('task-' + task.id);
+                        if (el) {
+                            const top = el.getBoundingClientRect().top + window.pageYOffset - 120;
+                            window.scrollTo({ top, behavior: 'smooth' });
+                            el.classList.remove('highlight-flash'); 
+                            void el.offsetWidth; 
+                            el.classList.add('highlight-flash');
+                        }
+                    });
+                },
+                isToday(s) { return s === this.todayStr; },
+                toDateStr(date) {
+                    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+                },
+                toWeeks(gridInfo) {
+                    const weeks = [];
+                    for (let i = 0; i < gridInfo.length; i += 7) {
+                        const week = gridInfo.slice(i, i + 7);
+                        while (week.length < 7) week.push({ day: null, dateStr: null, tracks: {}, maxTrack: -1 });
+                        weeks.push(week);
+                    }
+                    return weeks;
+                },
+                // 資訊卡左右滑：往左滑換隔天、往右滑換前一天；跨週、跨月也可以
+                // 卡片區高度改變時，頁面最下面的補白反方向改變，整頁高度不變：
+                // 卡片和上面的月曆都不動，只有卡片下面的東西跟著上下移
+                setCarouselHeight(box, h, transition) {
+                    const sp = document.getElementById('scroll-spacer');
+                    const old = box.offsetHeight;
+                    const cur = sp ? sp.offsetHeight : 0;
+                    if (sp) { sp.style.transition = transition ? `height ${transition}` : 'none'; sp.style.height = Math.max(0, cur + old - h) + 'px'; }
+                    box.style.transition = transition ? `height ${transition}` : 'none';
+                    box.style.height = h + 'px';
+                },
+                // 往上捲之後用不到的補白慢慢拿掉（拿掉的部分在畫面外，看不出來）
+                trimSpacer() {
+                    if (this._panelSwipe || this._panelSliding) return;
+                    const sp = document.getElementById('scroll-spacer');
+                    if (!sp || !sp.offsetHeight) return;
+                    const doc = document.documentElement;
+                    const need = scrollY + innerHeight - (doc.scrollHeight - sp.offsetHeight);
+                    const h = Math.max(0, Math.min(sp.offsetHeight, Math.ceil(need)));
+                    if (h !== sp.offsetHeight) { sp.style.transition = 'none'; sp.style.height = h + 'px'; }
+                },
+                // 資訊卡在 v-for 裡面，ref 會是陣列，直接找畫面上那一張
+                carouselEl() { return document.getElementById('day-panel'); },
+                paneHeight(i) {
+                    const pane = this.carouselEl()?.querySelector('.day-track')?.children[i];
+                    return pane ? pane.offsetHeight : 0;
+                },
+                // 滑完回到平常：高度交給當天那張卡自己決定
+                settleCarousel() {
+                    const box = this.carouselEl(), track = box?.querySelector('.day-track');
+                    if (track) { track.style.transition = 'none'; track.style.transform = 'translateX(-100%)'; }
+                    if (box) { box.style.transition = 'none'; box.style.height = ''; box.classList.add('idle'); }
+                    this._panelSliding = false;
+                },
+                // iPhone 上左右滑時頁面也會跟著上下捲，看起來像月曆在跳；判定是左右滑就把上下捲擋掉
+                panelTouchStart(e) {
+                    const t = e.touches[0];
+                    this._panelTouch = { x: t.clientX, y: t.clientY, dir: null };
+                },
+                panelTouchMove(e) {
+                    const pt = this._panelTouch;
+                    if (!pt || e.touches.length > 1) return;
+                    const t = e.touches[0];
+                    if (!pt.dir) {
+                        const dx = Math.abs(t.clientX - pt.x), dy = Math.abs(t.clientY - pt.y);
+                        if (dx < 3 && dy < 3) return;
+                        pt.dir = dx > dy ? 'x' : 'y';
+                    }
+                    if (pt.dir === 'x' && e.cancelable) e.preventDefault();
+                },
+                panelSwipeStart(e) {
+                    if (e.pointerType === 'mouse' && e.button !== 0) return;
+                    if (this._panelSliding || this._reorder || e.target.closest('button, a, input, select, textarea')) return;
+                    this._panelSwipe = { x: e.clientX, y: e.clientY, dx: 0, dir: null, id: e.pointerId, t: performance.now(), v: 0 };
+                },
+                panelSwipeMove(e) {
+                    const sw = this._panelSwipe;
+                    if (!sw || sw.id !== e.pointerId) return;
+                    const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+                    const box = this.carouselEl(), track = box?.querySelector('.day-track');
+                    if (!box || !track) return;
+                    if (!sw.dir) {
+                        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+                        sw.dir = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+                        if (sw.dir === 'y') { this._panelSwipe = null; return; }
+                        try { box.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
+                        sw.W = box.offsetWidth;
+                        track.style.transition = 'none';
+                        box.style.transition = 'none';
+                        sw.base = box.offsetHeight;
+                        box.style.height = sw.base + 'px';
+                        box.classList.remove('idle');
+                        sw.h = [this.paneHeight(0), this.paneHeight(1), this.paneHeight(2)];
+                    }
+                    const now = performance.now();
+                    sw.v = (dx - sw.dx) / Math.max(now - sw.t, 1);
+                    sw.dx = dx; sw.t = now;
+                    if (sw.raf) return;
+                    sw.raf = requestAnimationFrame(() => {
+                        sw.raf = 0;
+                        if (this._panelSwipe !== sw) return;
+                        const p = Math.min(Math.abs(sw.dx) / sw.W, 1);
+                        const target = sw.dx < 0 ? sw.h[2] : sw.h[0];
+                        track.style.transform = `translate3d(${-sw.W + sw.dx}px, 0, 0)`;
+                        // 高度跟著滑的距離慢慢變成下一張卡的高度，下面的月曆跟著平滑上下移
+                        this.setCarouselHeight(box, sw.h[1] + (target - sw.h[1]) * p);
+                    });
+                },
+                panelSwipeEnd(e) {
+                    const sw = this._panelSwipe;
+                    this._panelSwipe = null;
+                    if (!sw || sw.dir !== 'x' || (e && sw.id !== e.pointerId)) return;
+                    if (sw.raf) cancelAnimationFrame(sw.raf);
+                    const box = this.carouselEl(), track = box?.querySelector('.day-track');
+                    if (!box || !track) return;
+                    // 滑超過三分之一，或快速撥一下，就換日；不然彈回去
+                    const flick = Math.abs(sw.v) > 0.35 && Math.abs(sw.dx) > 16 && Math.sign(sw.v) === Math.sign(sw.dx);
+                    const step = (Math.abs(sw.dx) > sw.W / 3 || flick) ? (sw.dx < 0 ? 1 : -1) : 0;
+                    // 速度越快動畫越短，接得上手指的速度
+                    const left = Math.abs(step * sw.W + sw.dx);
+                    const ms = step ? Math.round(Math.min(360, Math.max(180, left / Math.max(Math.abs(sw.v), 0.9)))) : 260;
+                    const ease = `${ms}ms cubic-bezier(.25, .9, .3, 1)`;
+                    this._panelSliding = true;
+                    track.style.transition = `transform ${ease}`;
+                    track.style.transform = `translate3d(${-sw.W - step * sw.W}px, 0, 0)`;
+                    this.setCarouselHeight(box, sw.h[1 + step], ease);
+                    setTimeout(() => {
+                        if (!step) return this.settleCarousel();
+                        this.shiftSelectedDay(step);
+                    }, ms + 20);
+                },
+                // 按住工項右上角的兩條小橫線上下拖：拖的那項跟著手指，經過的工項讓位，放開才存
+                reorderStart(e, task, pd) {
+                    if (!this.user || this._reorder || this._panelSliding || this._panelSwipe || (e.pointerType === 'mouse' && e.button !== 0)) return;
+                    const item = e.currentTarget.closest('.day-item'), list = item.parentElement, els = [...list.children];
+                    try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
+                    const from = els.indexOf(item);
+                    this._reorder = { id: e.pointerId, task, tasks: [...pd.tasks], item, list, els, from, to: from, tops: els.map(el => el.offsetTop), heights: els.map(el => el.offsetHeight), y0: e.clientY, y: e.clientY, scroll0: scrollY };
+                    list.classList.add('reordering');
+                    item.classList.add('dragging');
+                    this.reorderFrame();
+                },
+                reorderMove(e) {
+                    const r = this._reorder;
+                    if (r && r.id === e.pointerId) r.y = e.clientY;
+                },
+                reorderFrame() {
+                    const r = this._reorder;
+                    if (!r || r.landing) return;
+                    if (!r.item.isConnected) { this._reorder = null; return; }
+                    const { tops, heights, from } = r, end = tops.length - 1;
+                    const min = tops[0] - tops[from], max = tops[end] + heights[end] - tops[from] - heights[from];
+                    const wanted = () => r.y - r.y0 + scrollY - r.scroll0;
+                    // 拖到畫面上下邊緣時頁面跟著捲，工項多的時候才拖得到
+                    const edge = 90, up = edge - r.y, down = r.y - (innerHeight - edge);
+                    if (up > 0 && r.y < r.y0 - 8 && wanted() > min) window.scrollBy({ top: -Math.min(14, 1 + up / 6), behavior: 'instant' });
+                    else if (down > 0 && r.y > r.y0 + 8 && wanted() < max) window.scrollBy({ top: Math.min(14, 1 + down / 6), behavior: 'instant' });
+                    const dy = Math.max(min, Math.min(max, wanted()));
+                    const top = tops[from] + dy, bottom = top + heights[from];
+                    r.item.style.transform = `translate3d(0, ${dy}px, 0)`;
+                    r.to = from;
+                    r.els.forEach((el, i) => {
+                        const middle = tops[i] + heights[i] / 2;
+                        let shift = 0;
+                        if (i > from && bottom > middle) { shift = -heights[from]; r.to = i; }
+                        if (i < from && top < middle) { shift = heights[from]; r.to = Math.min(r.to, i); }
+                        if (i !== from) el.style.transform = shift ? `translateY(${shift}px)` : '';
+                    });
+                    r.raf = requestAnimationFrame(this.reorderFrame);
+                },
+                reorderEnd(e, keep) {
+                    const r = this._reorder;
+                    if (!r || r.id !== e.pointerId || r.landing) return;
+                    cancelAnimationFrame(r.raf);
+                    if (keep) { r.y = e.clientY; this.reorderFrame(); cancelAnimationFrame(r.raf); }
+                    r.landing = true;
+                    if (!keep) { r.to = r.from; r.els.forEach(el => { if (el !== r.item) el.style.transform = ''; }); }
+                    const { from, to, heights } = r;
+                    const sum = list => list.reduce((total, h) => total + h, 0);
+                    r.item.classList.add('landing');
+                    r.item.style.transform = `translate3d(0, ${to > from ? sum(heights.slice(from + 1, to + 1)) : -sum(heights.slice(to, from))}px, 0)`;
+                    // 落定後才真的換資料；畫面上的位置已經一樣，所以不會跳
+                    setTimeout(() => {
+                        const clean = () => {
+                            r.list.classList.remove('reordering');
+                            r.item.classList.remove('dragging', 'landing');
+                            r.els.forEach(el => { el.style.transform = ''; });
+                            this._reorder = null;
+                        };
+                        if (to === from) clean();
+                        else this.saveOrder(r.task, r.tasks[to], to > from, clean);
+                    }, 210);
+                },
+                nudgeTask(e, task, pd, step) {
+                    const neighbor = pd.tasks[pd.tasks.findIndex(t => t.id === task.id) + step], handle = e.currentTarget;
+                    if (!neighbor || this._reorder || this._panelSliding) return;
+                    this.saveOrder(task, neighbor, step > 0, () => handle.focus({ preventScroll: true }));
+                },
+                // 順序存在工項自己的資料裡，所以連續幾天的工項每一天都跟著換
+                async saveOrder(task, neighbor, below, afterRender) {
+                    const previous = task.sortKey || null, sortKey = keyBeside(this.allTasksFlat, task, neighbor, below);
+                    this.flipOrder(() => this.updateLocalCache(task.id, { sortKey }), afterRender);
+                    try { await updateDoc(taskRef(task), { sortKey }); }
+                    catch (e) {
+                        this.flipOrder(() => this.updateLocalCache(task.id, { sortKey: previous }));
+                        alert('順序沒有存成功，已經換回原來的樣子。請檢查網路，或重新登入再試。');
+                    }
+                },
+                // 換順序時月曆色條、工項從舊位置滑到新位置；月曆列高變了就讓整頁捲同樣距離，資訊卡在畫面上不動
+                async flipOrder(change, afterRender) {
+                    const pane = this.$refs.swipeContainer?.children[1];
+                    const measure = () => {
+                        const found = new Map();
+                        pane?.querySelectorAll('.wk-row').forEach((el, i) => found.set('row' + i, el));
+                        if (this.carouselEl()) found.set('card', this.carouselEl());
+                        pane?.querySelectorAll('[data-flip]').forEach(el => found.set(el.dataset.flip, el));
+                        return new Map([...found].map(([key, el]) => [key, { el, top: el.getBoundingClientRect().top }]));
+                    };
+                    const before = measure();
+                    change();
+                    await nextTick();
+                    afterRender?.();
+                    const card = this.carouselEl(), oldCard = before.get('card');
+                    const shift = card && oldCard ? card.getBoundingClientRect().top - oldCard.top : 0;
+                    if (Math.abs(shift) >= 1) {
+                        const sp = document.getElementById('scroll-spacer');
+                        const room = document.documentElement.scrollHeight - innerHeight - scrollY;
+                        if (sp && shift > room) { sp.style.transition = 'none'; sp.style.height = (sp.offsetHeight + shift - room) + 'px'; }
+                        window.scrollTo({ top: scrollY + shift, behavior: 'instant' });
+                    }
+                    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+                    const now = measure(), moved = new Map();
+                    now.forEach(({ el, top }, key) => { if (before.has(key)) moved.set(el, before.get(key).top - top); });
+                    moved.forEach((dy, el) => {
+                        const holder = el.dataset.flip && el.closest('.wk-row, #day-panel');
+                        const own = dy - (moved.get(holder) || 0);
+                        if (Math.abs(own) >= 1) el.animate([{ transform: `translateY(${own}px)` }, { transform: 'translateY(0)' }], { duration: 300, easing: 'cubic-bezier(.25, .9, .3, 1)' });
+                    });
+                },
+                // 換日：三張卡一起往旁邊挪一格，畫面上看起來完全不動
+                // 滑到別週：卡片移到那一週底下（卡片在畫面上不動，月曆列滑過去）；滑到別月：月曆翻到那個月
+                shiftSelectedDay(step) {
+                    if (!this.selectedDate) return;
+                    const [y, m, d] = this.selectedDate.split('-').map(Number);
+                    const next = new Date(y, m - 1, d + step);
+                    const ds = this.toDateStr(next);
+                    this._swipeShift = true;
+                    this.selectedDate = ds;
+                    if (next.getFullYear() !== this.currentYear || next.getMonth() !== this.currentMonth) {
+                        nextTick(() => { this.settleCarousel(); this.slideMonthKeep(step, next, ds); });
+                        return;
+                    }
+                    const pane = this.$refs.swipeContainer?.children[1];
+                    const anchorRow = pane && [...pane.querySelectorAll('.wk-row')].findIndex(r => r.nextElementSibling?.id === 'day-panel');
+                    const weekOf = s => { const [a, b, c] = s.split('-').map(Number); const t = new Date(a, b - 1, c); return Math.floor((t.getDate() - 1 + new Date(a, b - 1, 1).getDay()) / 7); };
+                    if (!pane || weekOf(ds) === anchorRow) { nextTick(() => this.settleCarousel()); return; }
+                    // 先記下每一列和卡片現在的位置，換到新那週後從舊位置平滑移過去
+                    const els = () => [...pane.querySelectorAll('.wk-row'), this.carouselEl()].filter(Boolean);
+                    const before = new Map(els().map(el => [el === this.carouselEl() ? 'card' : el, el.getBoundingClientRect().top]));
+                    this._panelSliding = true;
+                    this.panelAnchor = ds;
+                    nextTick(() => {
+                        const card = this.carouselEl();
+                        if (card) card.classList.add('moved');
+                        // 整頁跟著捲同樣的距離，卡片停在手指底下不動，換成月曆那幾列滑過卡片後面
+                        const shift = card ? card.getBoundingClientRect().top - before.get('card') : 0;
+                        if (shift) {
+                            const sp = document.getElementById('scroll-spacer');
+                            const room = document.documentElement.scrollHeight - innerHeight - scrollY;
+                            if (sp && shift > room) { sp.style.transition = 'none'; sp.style.height = (sp.offsetHeight + shift - room) + 'px'; }
+                            window.scrollTo(0, scrollY + shift);
+                        }
+                        const moving = [];
+                        els().forEach(el => {
+                            const old = before.get(el === card ? 'card' : el);
+                            if (old == null) return;
+                            const dy = old - el.getBoundingClientRect().top;
+                            if (Math.abs(dy) < 1) return;
+                            el.style.transition = 'none';
+                            el.style.transform = `translateY(${dy}px)`;
+                            if (el !== card) el.style.position = 'relative';
+                            moving.push(el);
+                        });
+                        this.settleCarousel();
+                        this._panelSliding = true;
+                        requestAnimationFrame(() => requestAnimationFrame(() => {
+                            moving.forEach(el => { el.style.transition = 'transform 380ms cubic-bezier(.25, .9, .3, 1)'; el.style.transform = ''; });
+                            setTimeout(() => {
+                                moving.forEach(el => { el.style.transition = ''; el.style.position = ''; });
+                                this._panelSliding = false;
+                            }, 400);
+                        }));
+                    });
+                },
+                // 跟按箭頭換月一樣滑過去，但保留選的那天，卡片出現在新月份的那一週底下
+                slideMonthKeep(dir, date, ds) {
+                    const container = this.$refs.swipeContainer;
+                    this._panelSliding = true;
+                    const finish = () => {
+                        this.currentYear = date.getFullYear();
+                        this.currentMonth = date.getMonth();
+                        this.panelAnchor = ds;
+                        this.loadSurroundingMonths(this.currentYear, this.currentMonth);
+                        if (container) { container.style.transition = 'none'; container.style.transform = 'translateX(-33.33%)'; }
+                        this._panelSliding = false;
+                    };
+                    if (!container) return finish();
+                    container.style.transition = 'transform 0.3s ease-out';
+                    container.style.transform = dir === 1 ? 'translateX(-66.66%)' : 'translateX(0%)';
+                    setTimeout(finish, 300);
+                },
+                selectDay(day) {
+                    if (!day || !day.day || Date.now() < this.suppressClickUntil) return;
+                    this.selectedDate = this.selectedDate === day.dateStr ? null : day.dateStr;
+                },
+                openNewModalOn(dateStr) {
+                    this.openNewModal();
+                    if (dateStr) this.newTask.startDate = dateStr;
+                },
+                isWorkDayFor(task, dateStr) {
+                    const [y, m, d] = dateStr.split('-').map(Number);
+                    const dow = new Date(y, m - 1, d).getDay();
+                    if (dow === 6 && !task.includeSaturday) return false;
+                    if (dow === 0 && !task.includeSunday) return false;
+                    return true;
+                },
+                countWorkDays(task, fromStr, toStr) {
+                    const [y, m, d] = fromStr.split('-').map(Number);
+                    const cur = new Date(y, m - 1, d);
+                    let count = 0;
+                    for (let guard = 0; guard < 400; guard++) {
+                        const ds = this.toDateStr(cur);
+                        if (ds > toStr) break;
+                        if (this.isWorkDayFor(task, ds)) count++;
+                        cur.setDate(cur.getDate() + 1);
+                    }
+                    return count;
+                },
+                workDayIndex(task, dateStr) { return Math.max(1, this.countWorkDays(task, task.startDate, dateStr)); },
+                totalWorkDays(task) { return parseInt(task.days, 10) || Math.max(1, this.countWorkDays(task, task.startDate, task.endDate)); },
+                weekSpanStyle(task, week = this.selectedWeek) {
+                    let s = week.findIndex(ws => ws >= task.startDate);
+                    let e = -1;
+                    week.forEach((ws, i) => { if (ws <= task.endDate) e = i; });
+                    if (s < 0) s = 0;
+                    if (e < s) e = s;
+                    return { gridColumn: `${s + 1} / ${e + 2}` };
+                },
+                isPast(dateStr) { return dateStr < this.todayStr; }
+            }
+        }).mount('#app')
+    </script>
+
+    <div id="trial-bar" style="position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:40;max-width:calc(100vw - 100px);padding:8px 12px;border-radius:14px;background:#2b2723;color:#f8f4ec;font-size:12px;line-height:1.5">試用頁，全是假資料，怎麼拖都不會動到正式行事曆。<button id="trial-reset" style="text-decoration:underline;margin-left:6px">重來</button></div>
+    <script type="module">
+        import { resetTrial } from './trial-firebase.js';
+        document.getElementById('trial-reset').onclick = () => { resetTrial(); location.reload(); };
+        if (new URLSearchParams(location.search).has('selftest')) { resetTrial(); document.getElementById('trial-bar').remove(); (await import('./trial-check.js')).selfTest(); }
+    </script>
+</body>
+</html>
