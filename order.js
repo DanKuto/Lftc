@@ -13,6 +13,11 @@ export function compareTasks(x, y) {
     return comparePlace(a, b) || cmp(a.pos, b.pos) || cmp(x.id, y.id);
 }
 
+// 匯出 Excel 時一天裡怎麼排：那天有拖過的工項就跟資訊卡一樣，沒有就照包商
+export function exportOrder(tasksOnDay) {
+    return tasksOnDay.some(t => t.sortKey) ? compareTasks : (a, b) => (a.contractor || '').localeCompare(b.contractor || '');
+}
+
 // 兩個小數字串（省略開頭的 0.）的中間值；low 空字串是 0、high 空字串是 1。用字串才不會拖很多次以後精度不夠
 export function between(low, high) {
     const n = Math.max(low.length, high.length) + 1;

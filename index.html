@@ -637,7 +637,7 @@
         import { skyState, fetchWeather, locate, TAIWAN } from './sky.js';
         import { mountSky, STAGES } from './sky-scene.js';
         import { holidayName } from './holidays.js';
-        import { compareTasks, keyBeside, placeInTracks } from './order.js';
+        import { compareTasks, exportOrder, keyBeside, placeInTracks } from './order.js';
 
         const pageColor = () => getComputedStyle(document.documentElement).getPropertyValue('--paper').trim().split(/\s+/).map(Number);
 
@@ -1332,12 +1332,8 @@
                     allDates.forEach((dateStr, dayIndex) => {
                         let tasksOnDay = dailyMap[dateStr];
                         
-                        // 將每天的項目依照包商排序，看起來較整齊
-                        tasksOnDay.sort((a, b) => {
-                            let cA = a.contractor || '';
-                            let cB = b.contractor || '';
-                            return cA.localeCompare(cB);
-                        });
+                        // 將每天的項目排序：有拖過順序的那天跟資訊卡一樣，其他天依照包商
+                        tasksOnDay.sort(exportOrder(tasksOnDay));
                         
                         let dObj = new Date(dateStr);
                         let dateDisplay = `${dObj.getMonth() + 1}月${dObj.getDate()}日`;

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { compareTasks, between, keyBeside, placeInTracks } from './order.js';
+import { compareTasks, exportOrder, between, keyBeside, placeInTracks } from './order.js';
 
 const task = (id, startDate, days = 1, contractor = '領鋒', extra = {}) => ({ id, startDate, days, contractor, site: 'AP7', endDate: startDate.slice(0, 8) + String(Number(startDate.slice(8)) + days - 1).padStart(2, '0'), ...extra });
 const order = list => [...list].sort(compareTasks).map(t => t.id).join('');
@@ -48,5 +48,14 @@ const place = (segments, holidays = []) => {
 assert.deepEqual(place([['A', [1, 2]], ['B', [2, 3]], ['C', [3]]]).slice(1, 4), ['A', 'AB', 'CB']);
 assert.deepEqual(place([['A', [1, 2]], ['B', [2, 3]], ['C', [3], true]]).slice(1, 4), ['A', 'AB', 'BC']);
 assert.deepEqual(place([['X', [3]], ['T', [1, 2, 3, 4], true]], [3]).slice(1, 5), ['T', 'T', 'holidayXT', 'T']);
+
+// 匯出 Excel：沒拖過的那天照包商；拖過的工項在的每一天都跟資訊卡一樣
+list = [task('a', '2027-01-04', 2, 'B'), task('b', '2027-01-04', 1, 'A'), task('c', '2027-01-05', 1, 'A'), task('d', '2027-01-06', 1, 'B'), task('e', '2027-01-06', 1, 'A')];
+const exported = date => { const day = onDay(list, date); return day.sort(exportOrder(day)).map(t => t.id).join(''); };
+assert.deepEqual(['2027-01-04', '2027-01-05', '2027-01-06'].map(exported), ['ba', 'ca', 'ed']);
+list = move(move(list, 'a', 'c', true), 'c', 'a', true);
+for (const date of ['2027-01-04', '2027-01-05']) assert.equal(exported(date), order(onDay(list, date)));
+assert.equal(exported('2027-01-05'), 'ac');
+assert.equal(exported('2027-01-06'), 'ed');
 
 console.log('order.js 測試通過');
