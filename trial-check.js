@@ -73,3 +73,37 @@ export async function holdDrag() {
     fire(handle, 'pointerdown', y); await frame();
     for (let i = 1; i <= 20; i++) { fire(handle, 'pointermove', y + i * 8); await frame(); }
 }
+
+// ?selftest=excel：按匯出、把產生的 Excel 檔讀回來，跟資訊卡的順序比
+export async function excelTest() {
+    document.body.append(out); await wait(1500);
+    const names = () => items().map(el => el.querySelector('.font-serif').textContent.trim());
+    await new Promise((ok, no) => document.head.append(Object.assign(document.createElement('script'), { src: 'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js', onload: ok, onerror: no })));
+    let bytes = null;
+    XLSX.writeFile = book => { bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx' }); };
+    document.querySelector('[title*="搜尋"], [aria-label*="搜尋"]').click(); await wait(400);
+    const run = async () => {
+        bytes = null; [...document.querySelectorAll('button')].find(b => b.textContent.trim() === '匯出EXCEL').click();
+        for (let i = 0; i < 50 && !bytes; i++) await wait(100);
+        const sheet = XLSX.read(bytes, { type: 'array' }).Sheets['每日排程'], days = {}; let day = '';
+        const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', blankrows: false }).map(r => r.slice(-9));
+        rows.slice(1).forEach(r => { day = r[0] || day; (days[day] ||= []).push(r[3]); });
+        return { days, rows, ref: sheet['!ref'], merges: (sheet['!merges'] || []).length };
+    };
+    const show = days => ['12月28日', '12月29日', '12月30日', '12月31日', '1月5日'].map(d => `${d} ${days[d].join('、')}`).join('\n');
+    const before = await run();
+    log('還沒拖：\n' + show(before.days));
+    await openDay(30); await drag(0, 3); await drag(0, 1); await wait(300);
+    const after = await run();
+    log('\n30 日拖過以後：\n' + show(after.days) + '\n');
+    let bad = 0;
+    for (const n of [28, 29, 30, 31]) {
+        await openDay(n); const ok = names().join() === after.days[`12月${n}日`].join(); if (!ok) bad++;
+        log(`${ok ? '✓' : '✗'} ${n} 日 Excel 和資訊卡一樣：${names().join('、')}`);
+    }
+    const flat = r => JSON.stringify(r.rows.map(x => x.slice(2).join('|')).sort());
+    const same = flat(before) === flat(after) && before.ref === after.ref && before.merges === after.merges; if (!same) bad++;
+    log(`${same ? '✓' : '✗'} 每一列的內容、範圍、合併格數都沒變，只有上下順序不同（${after.rows.length} 列，${after.ref}）`);
+    const keep = ['12月22日', '12月23日', '12月24日'].every(d => before.days[d].join() === after.days[d].join()); if (!keep) bad++;
+    log(`${keep ? '✓' : '✗'} 沒拖過的 12/22–24 跟原來一樣\n${bad ? '✗ 有不對' : '✓ 全部通過'}`);
+}
