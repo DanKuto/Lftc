@@ -311,7 +311,7 @@ function drawSite(stage) {
 
 export function createScene(canvas, stage) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false });
-    if (!gl) return null;
+    if (!gl || gl.isContextLost()) return null;
     const program = gl.createProgram();
     for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
         const shader = gl.createShader(type); gl.shaderSource(shader, source); gl.compileShader(shader);
@@ -374,14 +374,16 @@ function loadFilm() {
 }
 
 function mountFilm() {
-    let video = null, state = 'waiting', startAt = performance.now() + (FILM.first[0] + Math.random() * (FILM.first[1] - FILM.first[0])) * 1000;
+    let video = null, state = 'waiting', at = -1, movedAt = 0, startAt = performance.now() + (FILM.first[0] + Math.random() * (FILM.first[1] - FILM.first[0])) * 1000;
     setTimeout(() => { video ??= loadFilm(); }, 8000);
-    const play = () => { state = 'playing'; video.play().catch(() => { state = 'done'; }); };
+    const play = () => { state = 'playing'; movedAt = performance.now(); video.play().catch(() => { state = 'done'; }); };
     return {
         // 測試用：馬上播（天空預覽頁的按鈕可以重播）
         start() { video ??= loadFilm(); video.currentTime = 0; state = 'ready'; },
         // 畫面捲出去或切到背景時先暫停，回來再接著播
         hold() { if (state === 'playing') { video.pause(); state = 'held'; } },
+        // 畫布壞掉時正在播就到此為止，畫布救回來後直接回到天空
+        stop() { if (state === 'playing' || state === 'held' || state === 'ready') { video.pause(); state = 'done'; } },
         alpha(now) {
             if (state === 'waiting' && now >= startAt && video && video.readyState >= 3 && !video.error) { video.currentTime = 0; state = 'ready'; }
             if (state === 'ready') play();
@@ -389,6 +391,9 @@ function mountFilm() {
             if (state !== 'playing') return 0;
             if (video.ended) { state = 'done'; return 0; }
             const t = video.currentTime, d = video.duration || 8;
+            // 影片壞掉或卡住 3 秒沒前進（被系統暫停等）就收掉，不要停在一格蓋住天空
+            if (t !== at) { at = t; movedAt = now; }
+            if (video.error || now - movedAt > 3000) { video.pause(); state = 'done'; return 0; }
             return ease(clamp01(t / FILM.fadeIn)) * (1 - ease(clamp01((t - d + FILM.fadeOut) / FILM.fadeOut)));
         },
         get video() { return video; }
@@ -578,6 +583,7 @@ function mountFlyers(canvas) {
             flock: Array.from({ length: count }, (_, i) => [-i * (2.2 + Math.random() * 1.4), (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (1.1 + Math.random() * .8), Math.random()]) };
     };
     return {
+        layer,
         // 測試用：下一格就叫出來（白天也可以）
         spawn(name) { if (FLYERS[name] || NIGHT[name]) waiting = name; },
         draw(now, scene, busy) {
@@ -593,7 +599,7 @@ function mountFlyers(canvas) {
                 } else visitAt = now + VISIT.retry * 1000;
             }
             if (!flyer) { if (drawn) { c.clearRect(0, 0, layer.width, layer.height); drawn = false; } return; }
-            const ratio = Math.min(devicePixelRatio || 1, 2), W = canvas.clientWidth, H = canvas.clientHeight;
+            const ratio = Math.min(devicePixelRatio || 1, 2), W = layer.clientWidth, H = layer.clientHeight;
             if (layer.width !== Math.round(W * ratio) || layer.height !== Math.round(H * ratio)) { layer.width = Math.round(W * ratio); layer.height = Math.round(H * ratio); }
             c.setTransform(ratio, 0, 0, ratio, 0, 0); c.clearRect(0, 0, W, H);
             const t = (now - flyer.born) / 1000;
@@ -619,9 +625,15 @@ function mountFlyers(canvas) {
     };
 }
 
+// 瀏覽器的繪圖程式（GPU）當掉、電腦睡醒或分頁太多時，會把畫布收走，Chrome 這時把畫布畫成一片白加哭臉圖示。
+// 做法：一收走就把畫布藏起來，露出後面 CSS 的天空漸層；先等瀏覽器自己還回來，沒還就換一張新畫布再試，
+// 越試越久、最多 RETRY.length 次（真的是顯示晶片有問題時，不要一直害它當掉）。
+const RETRY = [3, 10, 30, 120, 300];
+
 export function mountSky(canvas, values, stage = 'frame') {
-    let scene = createScene(canvas, stage), visible = true, last = 0, showing = false;
+    let scene = createScene(canvas, stage), visible = true, last = 0, showing = false, tries = 0, timer = 0, aliveSince = performance.now();
     if (!scene) return null;
+    const box = canvas.parentElement, original = canvas;
     const still = matchMedia('(prefers-reduced-motion: reduce)'), film = mountFilm(), flyers = mountFlyers(canvas);
     // 雲、芒草、鯤鵬、鳥、夜空小彩蛋都是裝飾：畫面捲出去、切到背景或系統設定「減少動態效果」就停
     const loop = now => {
@@ -634,16 +646,46 @@ export function mountSky(canvas, values, stage = 'frame') {
         scene.draw(now / 1000); flyers.draw(now, values, alpha > 0);
     };
     const redraw = () => { if (scene) { scene.update(values); scene.draw(performance.now() / 1000); } };
-    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(canvas);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) film.hold(); });
-    new ResizeObserver(redraw).observe(canvas);
-    canvas.addEventListener('webglcontextlost', event => { event.preventDefault(); scene = null; });
-    canvas.addEventListener('webglcontextrestored', () => { scene = createScene(canvas, stage); redraw(); });
+    const show = () => { aliveSince = performance.now(); redraw(); canvas.style.visibility = flyers.layer.style.visibility = ''; requestAnimationFrame(() => { canvas.style.opacity = '1'; }); };
+    const build = target => { try { return createScene(target, stage); } catch (e) { console.warn('天空圖重建失敗', e); return null; } };
+    const retryLater = () => { clearTimeout(timer); if (tries < RETRY.length) timer = setTimeout(replace, RETRY[tries++] * 1000); };
+    // 換一張新畫布（複製樣式）；Vue 管的那張只藏起來不拿掉
+    const replace = () => {
+        timer = 0;
+        if (scene) return;
+        if (document.hidden) { tries--; return; } // 在背景就先不試，切回來再試
+        const next = original.cloneNode(false); next.removeAttribute('id');
+        next.style.visibility = 'hidden'; next.style.opacity = '0'; next.style.display = ''; canvas.after(next);
+        const made = build(next);
+        if (!made) { next.remove(); retryLater(); return; }
+        if (canvas === original) canvas.style.display = 'none'; else canvas.remove();
+        canvas = next; scene = made; watch(next); show();
+    };
+    const watch = target => {
+        target.addEventListener('webglcontextlost', event => {
+            event.preventDefault();
+            if (target !== canvas) return;
+            scene = null; showing = false; film.stop();
+            if (performance.now() - aliveSince > 600000) tries = 0; // 好好畫了 10 分鐘以上，重新給滿次數
+            canvas.style.visibility = flyers.layer.style.visibility = 'hidden'; canvas.style.opacity = '0';
+            retryLater();
+        });
+        target.addEventListener('webglcontextrestored', () => {
+            if (target !== canvas || scene) return;
+            scene = build(target);
+            if (scene) { clearTimeout(timer); show(); } else retryLater();
+        });
+    };
+    watch(canvas);
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; }).observe(box);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) film.hold(); else if (!scene && !timer) retryLater(); });
+    new ResizeObserver(redraw).observe(box);
     requestAnimationFrame(loop);
     return {
         update(next) { values = next; redraw(); },
         setStage(next) { stage = next; if (scene) { scene.build(stage); redraw(); } },
         // 測試用（天空預覽頁的按鈕）
-        spawn(name) { name === 'beast' ? film.start() : flyers.spawn(name); }
+        spawn(name) { name === 'beast' ? film.start() : flyers.spawn(name); },
+        crash() { canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext(); }
     };
 }
