@@ -1,4 +1,5 @@
 // 試用頁網址加 ?selftest=1：自動跨月、跨週滑，每一格量資訊卡在畫面上的高度有沒有變。?freeze=0.4 停在換月滑到一半的樣子
+const q0 = new URLSearchParams(location.search);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(requestAnimationFrame);
 const out = Object.assign(document.createElement('pre'), { id: 'result', style: 'position:fixed;left:0;top:0;width:100vw;max-height:70vh;overflow:auto;z-index:200;background:#fff;color:#000;font:11px/1.4 monospace;padding:8px;margin:0;white-space:pre-wrap' });
@@ -19,7 +20,9 @@ async function swipe(step, watchMs = 800) {
     fire('pointerdown', x0, y);
     for (let i = 1; i <= 12; i++) { fire('pointermove', x0 - step * r.width * .6 * i / 12, y); await frame(); look(); }
     fire('pointerup', x0 - step * r.width * .6, y);
-    for (const t = performance.now(); performance.now() - t < watchMs;) { await frame(); look(); }
+    const busy = () => document.querySelector('[style*="position: absolute"][aria-hidden]') || document.getElementById('app').style.overflow || !card()?.classList.contains('idle');
+    for (const t = performance.now(); performance.now() - t < (busy() ? 5000 : watchMs) && !q0.has('freeze') || performance.now() - t < watchMs;) { await frame(); look(); }
+    for (let i = 0; i < 6; i++) { await frame(); look(); }
     return { worst: +worst.toFixed(1), jump: +jump.toFixed(1), sideways };
 }
 const state = () => {
@@ -64,7 +67,7 @@ export async function selfTest(q) {
     // 換月後往下捲：捲出畫面的空白要拿掉、畫面不動
     if (document.getElementById('month-gap')) {
         await open('2026-12-31'); await place('top'); await swipe(1);
-        const g0 = state().gap; window.scrollTo({ top: 150, behavior: 'instant' }); await frame(); const t0 = card().getBoundingClientRect().top; await wait(600);
+        const g0 = state().gap; window.scrollTo({ top: 480, behavior: 'instant' }); await frame(); const t0 = card().getBoundingClientRect().top; await wait(600);
         const moved = Math.abs(card().getBoundingClientRect().top - t0), ok = moved <= 1; if (!ok) bad++;
         log(`${ok ? '✓' : '✗'} 捲動後收空白 ${g0}→${state().gap}，卡移 ${moved.toFixed(1)}px`);
     }
