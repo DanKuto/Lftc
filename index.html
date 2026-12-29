@@ -74,7 +74,8 @@
             50% { box-shadow: 0 0 0 4px rgba(28, 25, 23, 0.25); transform: scale(1.0); }
             100% { box-shadow: 0 0 0 0px rgba(28, 25, 23, 0); }
         }
-        html { scrollbar-gutter: stable; }
+        /* 資訊卡停在原位由 holdCard 自己算捲動，瀏覽器不要再自動補捲（iPhone 本來就不補） */
+        html { scrollbar-gutter: stable; overflow-anchor: none; }
         [v-cloak] { display: none; }
         input::-webkit-calendar-picker-indicator { opacity: 1; cursor: pointer; }
         .calendar-track { height: 20px; position: relative; }
@@ -200,7 +201,7 @@
                 </div>
             </header>
 
-            <div class="px-4 relative z-30">
+            <div class="px-4 relative z-30" ref="controls">
                 <div class="flex items-center justify-between pt-2">
                     <div class="flex gap-2" id="site-filter">
                         <button v-for="opt in siteOptions" :key="opt.value" @click="setSiteFilter(opt.value)" class="h-11 px-2 text-[14px] transition active:scale-95"
@@ -277,8 +278,9 @@
                 </div>
             </div>
 
-            <div class="px-2 mt-1 relative z-10">
-                <div class="grid grid-cols-7 font-serif text-[12px] text-stone-500 mb-1.5 select-none">
+            <div id="month-gap" class="shrink-0" aria-hidden="true"></div>
+            <div class="px-2 mt-1 relative z-10" ref="calendarWrap">
+                <div ref="weekdayRow" class="grid grid-cols-7 font-serif text-[12px] text-stone-500 mb-1.5 select-none">
                     <div v-for="(w, wi) in weekdayLabels" :key="wi" class="pl-[10px]" :class="wi === 0 || wi === 6 ? 'text-stone-400' : ''">{{ w }}</div>
                 </div>
 
@@ -913,6 +915,7 @@
                         this.panelAnchor = ds;
                         // 點了別天就重新照那天的卡決定高度
                         nextTick(() => { const box = this.carouselEl(); if (box) box.style.minHeight = ''; });
+                        this.closeGap();
                     }
                     this._swipeShift = false;
                     if (!ds) return;
@@ -926,7 +929,8 @@
                 window.addEventListener('touchstart', this.handleGlobalTouchStart, { passive: true });
                 window.addEventListener('touchmove', this.handleGlobalTouchMove, { passive: true });
                 window.addEventListener('wheel', this.handleGlobalWheel, { passive: true });
-                window.addEventListener('scroll', () => this.trimSpacer(), { passive: true });
+                window.addEventListener('scroll', () => { this.trimSpacer(); this.trimGapSoon(); }, { passive: true });
+                ['touchstart', 'touchend', 'touchcancel'].forEach(type => window.addEventListener(type, e => { this._touching = e.touches.length > 0; this.trimGapSoon(); }, { passive: true }));
 
                 onAuthStateChanged(auth, (user) => { this.user = user; });
 
@@ -1247,8 +1251,11 @@
                                 monthData.push({ id: d.id, ...d.data(), site, expanded: false, showCompleteOptions: false });
                             });
                         });
+                        // 換月後才讀到的工項會讓月曆列變高，資訊卡一樣停在原位
+                        const cardTop = this.carouselEl()?.getBoundingClientRect().top;
                         this.tasksByMonth[monthKey] = monthData;
                         this.tasksByMonth = { ...this.tasksByMonth };
+                        if (cardTop != null) nextTick(() => this.holdCard(cardTop));
                         this.loadedMonths.push(monthKey);
                     } finally { this.isLoadingHistory = false; }
                 },
@@ -1727,6 +1734,40 @@
                     const h = Math.max(0, Math.min(sp.offsetHeight, Math.ceil(need)));
                     if (h !== sp.offsetHeight) { sp.style.transition = 'none'; sp.style.height = h + 'px'; }
                 },
+                // 月曆排版變了之後，讓資訊卡回到畫面上原來的高度（oldTop）：整頁捲過去；
+                // 往上已經捲到頂就在月曆上面墊空白（#month-gap），往下捲不夠就在最下面補白
+                holdCard(oldTop) {
+                    const card = this.carouselEl(), gap = document.getElementById('month-gap'), sp = document.getElementById('scroll-spacer');
+                    if (!card || !gap || !sp) return;
+                    const off = () => card.getBoundingClientRect().top - oldTop;
+                    const setGap = h => { gap.style.transition = 'none'; gap.style.height = Math.max(0, h) + 'px'; };
+                    if (off() > 0 && gap.offsetHeight) setGap(gap.offsetHeight - off());
+                    const shift = off();
+                    if (Math.abs(shift) < 0.5) return;
+                    const room = document.documentElement.scrollHeight - innerHeight - scrollY;
+                    if (shift > room) { sp.style.transition = 'none'; sp.style.height = Math.ceil(sp.offsetHeight + shift - room) + 'px'; }
+                    window.scrollTo({ top: scrollY + shift, behavior: 'instant' });
+                    if (off() <= -1) setGap(gap.offsetHeight - off());
+                },
+                // 點別天、收起資訊卡、換月時，墊的空白收回去
+                closeGap() {
+                    const gap = document.getElementById('month-gap');
+                    if (gap?.offsetHeight) { gap.style.transition = 'height .3s cubic-bezier(.25, .9, .3, 1)'; gap.style.height = '0px'; }
+                },
+                // 捲動停下來後，已經捲出畫面上方的空白拿掉（整頁跟著捲回同樣距離，畫面不動）
+                trimGapSoon() {
+                    clearTimeout(this._gapTimer);
+                    if (document.getElementById('month-gap')?.offsetHeight) this._gapTimer = setTimeout(() => this.trimGap(), 180);
+                },
+                trimGap() {
+                    if (this._touching || this._panelSwipe || this._panelSliding || this._reorder) return;
+                    const gap = document.getElementById('month-gap');
+                    const hidden = Math.floor(Math.min(gap.offsetHeight, -gap.getBoundingClientRect().top));
+                    if (hidden < 1) return;
+                    gap.style.transition = 'none';
+                    gap.style.height = (gap.offsetHeight - hidden) + 'px';
+                    window.scrollTo({ top: scrollY - hidden, behavior: 'instant' });
+                },
                 // 資訊卡在 v-for 裡面，ref 會是陣列，直接找畫面上那一張
                 carouselEl() { return document.getElementById('day-panel'); },
                 paneHeight(i) {
@@ -1908,14 +1949,7 @@
                     change();
                     await nextTick();
                     afterRender?.();
-                    const card = this.carouselEl(), oldCard = before.get('card');
-                    const shift = card && oldCard ? card.getBoundingClientRect().top - oldCard.top : 0;
-                    if (Math.abs(shift) >= 1) {
-                        const sp = document.getElementById('scroll-spacer');
-                        const room = document.documentElement.scrollHeight - innerHeight - scrollY;
-                        if (sp && shift > room) { sp.style.transition = 'none'; sp.style.height = (sp.offsetHeight + shift - room) + 'px'; }
-                        window.scrollTo({ top: scrollY + shift, behavior: 'instant' });
-                    }
+                    if (before.has('card')) this.holdCard(before.get('card').top);
                     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
                     const now = measure(), moved = new Map();
                     now.forEach(({ el, top }, key) => { if (before.has(key)) moved.set(el, before.get(key).top - top); });
@@ -1926,76 +1960,79 @@
                     });
                 },
                 // 換日：三張卡一起往旁邊挪一格，畫面上看起來完全不動
-                // 滑到別週：卡片移到那一週底下（卡片在畫面上不動，月曆列滑過去）；滑到別月：月曆翻到那個月
+                // 滑到別週、別月：卡片換到那一週底下，但在畫面上停在原位，動的是後面的月曆
                 shiftSelectedDay(step) {
                     if (!this.selectedDate) return;
                     const [y, m, d] = this.selectedDate.split('-').map(Number);
                     const next = new Date(y, m - 1, d + step);
                     const ds = this.toDateStr(next);
+                    const pane = this.$refs.swipeContainer?.children[1], oldCard = this.carouselEl();
+                    const newMonth = next.getFullYear() !== this.currentYear || next.getMonth() !== this.currentMonth;
+                    const anchorRow = pane && [...pane.querySelectorAll('.wk-row')].findIndex(r => r.nextElementSibling === oldCard);
+                    const weekOf = Math.floor((next.getDate() - 1 + new Date(next.getFullYear(), next.getMonth(), 1).getDay()) / 7);
                     this._swipeShift = true;
                     this.selectedDate = ds;
-                    if (next.getFullYear() !== this.currentYear || next.getMonth() !== this.currentMonth) {
-                        nextTick(() => { this.settleCarousel(); this.slideMonthKeep(step, next, ds); });
-                        return;
-                    }
-                    const pane = this.$refs.swipeContainer?.children[1];
-                    const anchorRow = pane && [...pane.querySelectorAll('.wk-row')].findIndex(r => r.nextElementSibling?.id === 'day-panel');
-                    const weekOf = s => { const [a, b, c] = s.split('-').map(Number); const t = new Date(a, b - 1, c); return Math.floor((t.getDate() - 1 + new Date(a, b - 1, 1).getDay()) / 7); };
-                    if (!pane || weekOf(ds) === anchorRow) { nextTick(() => this.settleCarousel()); return; }
-                    // 先記下每一列和卡片現在的位置，換到新那週後從舊位置平滑移過去
-                    const els = () => [...pane.querySelectorAll('.wk-row'), this.carouselEl()].filter(Boolean);
-                    const before = new Map(els().map(el => [el === this.carouselEl() ? 'card' : el, el.getBoundingClientRect().top]));
+                    if (!pane || !oldCard || (!newMonth && weekOf === anchorRow)) { nextTick(() => this.settleCarousel()); return; }
+
+                    // 先記下畫面上每一塊現在的位置，換好之後從舊位置平滑移過去
+                    const { weekdayRow, controls, calendarWrap, calendarViewport } = this.$refs;
+                    const page = [document.getElementById('sky'), controls, weekdayRow];
+                    const rows = () => [...pane.querySelectorAll('.wk-row')];
+                    const top = el => el.getBoundingClientRect().top;
+                    const before = new Map([...page, ...rows()].map(el => [el, top(el)]));
+                    const cardTop = top(oldCard), oldPane = pane.getBoundingClientRect();
+                    const ghost = newMonth ? this.copyMonth(pane) : null;
                     this._panelSliding = true;
                     this.panelAnchor = ds;
+                    if (newMonth) {
+                        this.currentYear = next.getFullYear();
+                        this.currentMonth = next.getMonth();
+                        this.loadSurroundingMonths(this.currentYear, this.currentMonth);
+                    }
                     nextTick(() => {
-                        const card = this.carouselEl();
-                        if (card) card.classList.add('moved');
-                        // 整頁跟著捲同樣的距離，卡片停在手指底下不動，換成月曆那幾列滑過卡片後面
-                        const shift = card ? card.getBoundingClientRect().top - before.get('card') : 0;
-                        if (shift) {
-                            const sp = document.getElementById('scroll-spacer');
-                            const room = document.documentElement.scrollHeight - innerHeight - scrollY;
-                            if (sp && shift > room) { sp.style.transition = 'none'; sp.style.height = (sp.offsetHeight + shift - room) + 'px'; }
-                            window.scrollTo(0, scrollY + shift);
-                        }
-                        const moving = [];
-                        els().forEach(el => {
-                            const old = before.get(el === card ? 'card' : el);
-                            if (old == null) return;
-                            const dy = old - el.getBoundingClientRect().top;
-                            if (Math.abs(dy) < 1) return;
-                            el.style.transition = 'none';
-                            el.style.transform = `translateY(${dy}px)`;
-                            if (el !== card) el.style.position = 'relative';
-                            moving.push(el);
-                        });
+                        this.carouselEl()?.classList.add('moved');
                         this.settleCarousel();
+                        this.holdCard(cardTop);
+                        if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
                         this._panelSliding = true;
-                        requestAnimationFrame(() => requestAnimationFrame(() => {
-                            moving.forEach(el => { el.style.transition = 'transform 380ms cubic-bezier(.25, .9, .3, 1)'; el.style.transform = ''; });
-                            setTimeout(() => {
-                                moving.forEach(el => { el.style.transition = ''; el.style.position = ''; });
-                                this._panelSliding = false;
-                            }, 400);
-                        }));
+
+                        const ms = newMonth ? 420 : 380, W = pane.offsetWidth;
+                        const moves = page.map(el => [el, 0, before.get(el) - top(el)]);
+                        const calendarDy = before.get(weekdayRow) - top(weekdayRow);
+                        // 換週：每一列從自己的舊位置滑過來；換月：新的月份從旁邊滑進來，舊的月份往另一邊滑出去
+                        rows().forEach(el => { if (newMonth) moves.push([el, step * W, calendarDy]); else if (before.has(el)) moves.push([el, 0, before.get(el) - top(el)]); });
+                        if (ghost) {
+                            const wrap = calendarWrap.getBoundingClientRect();
+                            Object.assign(ghost.style, { left: oldPane.left - wrap.left + 'px', top: oldPane.top - wrap.top + 'px', width: W + 'px' });
+                            calendarWrap.prepend(ghost);
+                        }
+                        // 滑的時候月曆列會超出月曆框，先不裁切；左右兩個月先藏起來，超出的部分由最外層裁掉
+                        const app = document.getElementById('app'), sides = [pane.previousElementSibling, pane.nextElementSibling];
+                        calendarViewport.style.overflow = 'visible';
+                        app.style.overflow = 'clip';
+                        sides.forEach(el => { el.style.visibility = 'hidden'; });
+                        const timing = { duration: ms, easing: 'cubic-bezier(.25, .9, .3, 1)', fill: 'both' };
+                        const running = moves.filter(([, dx, dy]) => Math.abs(dx) >= 1 || Math.abs(dy) >= 1)
+                            .map(([el, dx, dy]) => el.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'translate(0, 0)' }], timing));
+                        if (ghost) running.push(ghost.animate([{ transform: 'translate(0, 0)' }, { transform: `translate(${-step * W}px, ${-calendarDy}px)` }], timing));
+                        setTimeout(() => {
+                            running.forEach(a => a.cancel());
+                            ghost?.remove();
+                            calendarViewport.style.overflow = '';
+                            app.style.overflow = '';
+                            sides.forEach(el => { el.style.visibility = ''; });
+                            this._panelSliding = false;
+                        }, ms + 30);
                     });
                 },
-                // 跟按箭頭換月一樣滑過去，但保留選的那天，卡片出現在新月份的那一週底下
-                slideMonthKeep(dir, date, ds) {
-                    const container = this.$refs.swipeContainer;
-                    this._panelSliding = true;
-                    const finish = () => {
-                        this.currentYear = date.getFullYear();
-                        this.currentMonth = date.getMonth();
-                        this.panelAnchor = ds;
-                        this.loadSurroundingMonths(this.currentYear, this.currentMonth);
-                        if (container) { container.style.transition = 'none'; container.style.transform = 'translateX(-33.33%)'; }
-                        this._panelSliding = false;
-                    };
-                    if (!container) return finish();
-                    container.style.transition = 'transform 0.3s ease-out';
-                    container.style.transform = dir === 1 ? 'translateX(-66.66%)' : 'translateX(0%)';
-                    setTimeout(finish, 300);
+                // 換月時留一份舊月份的畫面滑出去；資訊卡的位置留空白（卡片本身停在上面不動）
+                copyMonth(pane) {
+                    const ghost = pane.cloneNode(true), hole = document.createElement('div');
+                    hole.style.height = this.carouselEl().offsetHeight + 'px';
+                    ghost.querySelector('#day-panel').replaceWith(hole);
+                    ghost.setAttribute('aria-hidden', 'true');
+                    ghost.style.cssText = 'position:absolute;pointer-events:none';
+                    return ghost;
                 },
                 selectDay(day) {
                     if (!day || !day.day || Date.now() < this.suppressClickUntil) return;
