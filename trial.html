@@ -2075,7 +2075,7 @@
     <div id="trial-bar" style="position:fixed;left:12px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:40;max-width:calc(100vw - 100px);padding:8px 12px;border-radius:14px;background:#2b2723;color:#f8f4ec;font-size:12px;line-height:1.5">試用頁，全是假資料，不會動到正式行事曆。</div>
     <script type="module">
         const q = new URLSearchParams(location.search);
-        if (q.has('selftest') || q.has('freeze')) { localStorage.clear(); document.getElementById('trial-bar').remove(); const t = await import('./month-check.js'); q.has('freeze') ? t.freeze(q) : t.selfTest(q); }
+        (async () => { if (q.has('selftest') || q.has('freeze')) { localStorage.clear(); document.getElementById('trial-bar').remove(); if (q.get('selftest') === 'order') { (await import('./order-check.js')).selfTest(); return; } const t = await import('./month-check.js'); q.has('freeze') ? t.freeze(q) : t.selfTest(q); } })();
     </script>
 </body>
 </html>

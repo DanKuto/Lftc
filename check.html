@@ -5,7 +5,8 @@
 const q = new URLSearchParams(location.search), page = q.get('page') || 'trial.html', boxes = document.getElementById('frames'), res = document.getElementById('res');
 const add = (w, h, scale, query) => { const d = document.createElement('div'); d.className = 'f'; d.style.cssText = `width:${w * scale}px;height:${h * scale}px`; d.innerHTML = `<iframe width="${w}" height="${h}" style="transform:scale(${scale})" src="${page}?${query}"></iframe>`; boxes.append(d); };
 setTimeout(() => {
-if (q.has('freeze')) { const w = +(q.get('w') || 390), h = +(q.get('h') || 740); q.get('freeze').split(',').forEach(f => { const p = new URLSearchParams(q); p.set('freeze', f); add(w, h, +(q.get('scale') || 1), p); }); }
+if (q.has('order')) { add(390, 740, .3, 'selftest=order'); const pre = document.createElement('pre'); document.body.append(pre); const t = setInterval(() => { const r = boxes.querySelector('iframe')?.contentDocument?.getElementById('result'); if (r) pre.textContent = r.textContent; }, 500); setTimeout(() => { clearInterval(t); boxes.remove(); }, 60000); }
+else if (q.has('freeze')) { const w = +(q.get('w') || 390), h = +(q.get('h') || 740); q.get('freeze').split(',').forEach(f => { const p = new URLSearchParams(q); p.set('freeze', f); add(w, h, +(q.get('scale') || 1), p); }); }
 else {
     const sizes = (q.get('sizes') || '390x700').split(','), ats = ['top', 'middle', 'bottom'], done = {}, texts = {};
     sizes.forEach(s => ats.forEach(at => { const [w, h] = s.split('x'), id = `${s} ${at}`; done[id] = 0; add(+w, +h, .22, `selftest=1&at=${at}&id=${id}`); }));
@@ -15,5 +16,5 @@ else {
             if (!q.has('keep')) boxes.remove();
             document.getElementById('sum').textContent = `全部跑完 ${ok}/${all}`; } };
 }
-}, 3000);
+}, 9000);
 </script>
