@@ -12,7 +12,7 @@ async function go(month) {
 const cell = n => [...pane().querySelectorAll('.wk-row > div')].find(d => d.querySelector('.daynum')?.textContent.trim() === String(n));
 async function open(date) { await go(date.slice(0, 7)); cell(Number(date.slice(8))).click(); await wait(500); }
 const fire = (type, x, y) => card().dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'touch', clientX: x, clientY: y, button: 0 }));
-async function swipe(step, watchMs = 1100) {
+async function swipe(step, watchMs = 800) {
     const r = card().getBoundingClientRect(), y = r.top + 40, x0 = r.left + r.width * (step > 0 ? .85 : .15), start = r.top;
     let worst = 0, last = start, jump = 0, end = start, sideways = false;
     const look = () => { const t = card()?.getBoundingClientRect().top; if (t == null) return; worst = Math.max(worst, Math.abs(t - start)); jump = Math.max(jump, Math.abs(t - last)); last = end = t; if (document.getElementById('app').scrollTop || document.documentElement.scrollLeft) sideways = true; };
@@ -34,9 +34,10 @@ const place = async where => {
     scrollTo({ top: where === 'top' ? 0 : where === 'bottom' ? max : Math.max(0, Math.min(max, scrollY + card().getBoundingClientRect().top - innerHeight * .4)), behavior: 'instant' });
     await wait(350);
 };
-export async function selfTest() {
-    document.body.append(out);
-    const log = t => { out.textContent += t + '\n'; };
+export async function selfTest(q) {
+    const framed = parent !== window;
+    if (!framed) document.body.append(out);
+    const log = t => { out.textContent += t + '\n'; if (framed) parent.postMessage({ id: q.get('id'), text: out.textContent }, '*'); };
     log(`畫面 ${innerWidth}×${innerHeight}`);
     await wait(1500);
     let bad = 0;
@@ -45,7 +46,7 @@ export async function selfTest() {
         ['2027-05-01', [-1, 1]], ['2026-11-01', [-1, 1]], ['2026-10-31', [1, 1, -1, -1]],
         ['2026-12-26', [1, -1]], ['2026-12-13', [-1, 1]], ['2026-12-30', [1, 1, 1, 1, -1, -1, -1, -1]],
     ];
-    for (const where of ['top', 'middle', 'bottom']) for (const [date, steps] of runs) {
+    for (const where of (q.get('at') || 'top,middle,bottom').split(',')) for (const [date, steps] of runs) {
         await open(date); await place(where);
         let line = '', want = date;
         for (const step of steps) {

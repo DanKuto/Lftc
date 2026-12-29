@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>跨月檢查</title>
+<style>body{margin:0;font:12px/1.4 monospace;background:#fff}pre{white-space:pre-wrap;margin:4px}div.f{display:inline-block;overflow:hidden;vertical-align:top;border:1px solid #999}iframe{border:0;transform-origin:0 0}</style>
+<div id="frames" aria-hidden="true"></div><div id="sum"></div><div id="res"></div>
+<script>
+const q = new URLSearchParams(location.search), page = q.get('page') || 'trial.html', boxes = document.getElementById('frames'), res = document.getElementById('res');
+const add = (w, h, scale, query) => { const d = document.createElement('div'); d.className = 'f'; d.style.cssText = `width:${w * scale}px;height:${h * scale}px`; d.innerHTML = `<iframe width="${w}" height="${h}" style="transform:scale(${scale})" src="${page}?${query}"></iframe>`; boxes.append(d); };
+if (q.has('freeze')) { const w = +(q.get('w') || 390), h = +(q.get('h') || 740); q.get('freeze').split(',').forEach(f => { const p = new URLSearchParams(q); p.set('freeze', f); add(w, h, +(q.get('scale') || 1), p); }); }
+else {
+    const sizes = (q.get('sizes') || '390x700,375x560,1280x900').split(','), ats = ['top', 'middle', 'bottom'], done = {}, texts = {};
+    sizes.forEach(s => ats.forEach(at => { const [w, h] = s.split('x'), id = `${s} ${at}`; done[id] = 0; add(+w, +h, .22, `selftest=1&at=${at}&id=${id}`); }));
+    onmessage = e => { if (!(e.data.id in done)) return; texts[e.data.id] = e.data.text; if (e.data.text.includes('完成')) done[e.data.id] = 1;
+        if (Object.values(done).every(Boolean)) { res.innerHTML = ''; const full = q.has('full'); let ok = 0, all = 0;
+            Object.entries(texts).forEach(([id, t]) => { const pre = document.createElement('pre'); const L = t.split('\n'); ok += L.filter(l => l.includes('✓')).length; all += L.filter(l => /[✓✗]/.test(l)).length; pre.textContent = id + '：' + L.filter(l => full || /✗|完成|收空白/.test(l)).join('\n'); res.append(pre); });
+            document.getElementById('sum').textContent = `全部跑完 ${ok}/${all}`; } };
+}
+</script>
