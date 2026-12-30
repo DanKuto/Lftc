@@ -281,7 +281,7 @@
             <div id="month-gap" class="shrink-0" aria-hidden="true"></div>
             <div class="px-2 mt-1 relative z-10" ref="calendarWrap">
                 <div ref="weekdayRow" class="grid grid-cols-7 font-serif text-[12px] text-stone-500 mb-1.5 select-none">
-                    <div v-for="(w, wi) in weekdayLabels" :key="wi" class="pl-[10px]" :class="wi === 0 || wi === 6 ? 'text-stone-400' : ''">{{ w }}</div>
+                    <div v-for="(w, wi) in weekdayLabels" :key="wi" class="pl-[10px]" :class="wi === 0 || wi === 6 ? 'text-seal' : ''">{{ w }}</div>
                 </div>
 
                 <div class="relative w-full overflow-hidden touch-pan-y" ref="calendarViewport" :class="tasksReady ? '' : 'tasks-pending'"
