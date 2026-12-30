@@ -301,7 +301,7 @@
                                          @click="selectDay(day)">
                                         <div v-if="day.day" class="flex items-center h-[30px] pl-[10px] mb-1">
                                             <span class="daynum num text-[18px] font-normal leading-none pointer-events-none"
-                                                  :class="isToday(day.dateStr) ? 'marked before:bg-seal text-sheet' : (selectedDate === day.dateStr ? 'marked before:bg-stone-200 text-stone-900' : (day.holiday ? 'text-seal' : day.isWeekend ? 'text-stone-400' : 'text-stone-900'))">{{ day.day }}</span>
+                                                  :class="isToday(day.dateStr) ? 'marked before:bg-seal text-sheet' : (selectedDate === day.dateStr ? 'marked before:bg-stone-200 text-stone-900' : (day.isOff ? 'text-seal' : 'text-stone-900'))">{{ day.day }}</span>
                                         </div>
 
                                         <div class="flex flex-col relative w-full" :style="{ minHeight: trackRooms[mIndex][wIndex] * 20 + 'px' }">
@@ -343,7 +343,7 @@
                                             <!-- 那一週的日期列：沒工項的日子也顯示，當天那格一樣有底色 -->
                                             <div class="mt-3 relative">
                                                 <div class="grid grid-cols-7 text-center text-[10px] text-stone-400 tabular-nums mb-1">
-                                                    <div v-for="ws in pd.week" :key="ws" :class="ws === pd.date ? 'text-stone-900 font-bold' : ''">{{ Number(ws.slice(8)) }}</div>
+                                                    <div v-for="ws in pd.week" :key="ws" :class="ws === pd.date ? 'text-stone-900 font-bold' : (isDayOff(ws) ? 'text-seal' : '')">{{ Number(ws.slice(8)) }}</div>
                                                 </div>
                                                 <div class="relative">
                                                     <div class="absolute inset-0 grid grid-cols-7 pointer-events-none">
@@ -1157,6 +1157,11 @@
                 handleMouseUp() { this.handleTouchEnd(); },
                 handleMouseLeave() { if(this._isSwiping) this.handleTouchEnd(); },
 
+                // 週六、週日和放假日：日期都用同一個朱紅
+                isDayOff(dateStr) {
+                    const [y, m, d] = dateStr.split('-').map(Number);
+                    return new Date(y, m - 1, d).getDay() % 6 === 0 || !!holidayName(dateStr);
+                },
                 generateMonthGrid(targetYear, targetMonth, tasks) {
                     const firstDay = new Date(targetYear, targetMonth, 1).getDay();
                     const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
@@ -1196,7 +1201,7 @@
                     for (let i = 1; i <= daysInMonth; i++) {
                         const dateStr = dateOf(i), holiday = holidayName(dateStr);
                         const d = new Date(targetYear, targetMonth, i);
-                        let dayData = { day: i, dateStr: dateStr, isWeekend: d.getDay() === 0 || d.getDay() === 6, holiday, tracks: {}, maxTrack: holiday ? 0 : -1 };
+                        let dayData = { day: i, dateStr: dateStr, isOff: this.isDayOff(dateStr), holiday, tracks: {}, maxTrack: holiday ? 0 : -1 };
                         let dayUsage = trackUsage[i-1];
                         for (let trackIndex in dayUsage) {
                             let task = monthTasks.find(t => t.id === dayUsage[trackIndex]);
