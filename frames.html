@@ -1,6 +1,6 @@
 <!DOCTYPE html><meta charset="utf-8"><title>各種寬度</title><body style="margin:8px;display:flex;gap:12px;background:#888"><script>
 const q=new URLSearchParams(location.search),t=q.get('theme')?'?theme='+q.get('theme'):'';
-for(const w of (q.get('w')||'320,360,390,430').split(',')){const f=document.createElement('iframe');f.src='trial.html'+t;f.style.cssText=`width:${w}px;height:880px;border:0;flex:none`;f.onload=()=>setTimeout(()=>{const d=f.contentDocument;d.getElementById('trial-bar').remove();
+for(const w of (q.get('w')||'320,360,390,430').split(',')){const f=document.createElement('iframe');f.ariaHidden='true';f.setAttribute('aria-hidden','true');f.src='trial.html'+t;f.style.cssText=`width:${w}px;height:880px;border:0;flex:none`;f.onload=()=>setTimeout(()=>{const d=f.contentDocument;d.getElementById('trial-bar').remove();
 if(q.get('site')){const B=()=>[...d.querySelectorAll('#site-filter button')];localStorage.removeItem('lftc.siteFilter');B()[0].click();B().find(b=>b.textContent.trim()===q.get('site')).click()}
 if(q.get('open'))[...d.querySelectorAll('#site-filter > div')].find(e=>!e.classList.contains('shut')).firstElementChild.click();
 if(q.get('form'))d.querySelector('button.fixed').click();

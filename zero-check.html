@@ -1,4 +1,4 @@
-<!DOCTYPE html><meta charset="utf-8"><title>零廢自動檢查</title><body style="margin:0;background:#fff;color:#000"><iframe id="f" style="width:390px;height:600px;border:0"></iframe><pre id="out" style="font:13px/1.6 sans-serif;white-space:pre-wrap;margin:8px"></pre><script type="module">
+<!DOCTYPE html><meta charset="utf-8"><title>零廢自動檢查</title><body style="margin:0;background:#fff;color:#000"><iframe aria-hidden="true" id="f" style="width:390px;height:600px;border:0"></iframe><pre id="out" style="font:13px/1.6 sans-serif;white-space:pre-wrap;margin:8px"></pre><script type="module">
 const KEY='lftc.trial.zero.v1',f=document.getElementById('f'),out=document.getElementById('out');let bad=0;
 const wait=ms=>new Promise(r=>setTimeout(r,ms)),log=s=>out.textContent+=s+'\n',ok=(c,s)=>{if(!c)bad++;log((c?'✓ ':'✗ ')+s)};
 const db=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
