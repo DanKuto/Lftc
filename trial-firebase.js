@@ -33,7 +33,7 @@ export const getDocs = ({ name, rules }) => {
     return later({ forEach: fn => found.forEach(([path, d]) => fn({ id: path.split('/')[1], data: () => d })) });
 };
 export const updateDoc = async (ref, changes) => { const data = read(); if (!data[at(ref)]) throw new Error('not-found'); data[at(ref)] = { ...data[at(ref)], ...changes }; write(data); return later(); };
-export const setDoc = async (ref, value) => { if (ref.name !== 'settings') { const data = read(); data[at(ref)] = value; write(data); } return later(); };
+export const setDoc = async (ref, value) => { if (ref.name !== 'settings') { const data = read(); data[at(ref)] = value; write(data); } else (globalThis.savedSettings ||= []).push(value); return later(); };
 export const addDoc = async (name, value) => { const id = 'n' + Date.now(), data = read(); data[`${name}/${id}`] = value; write(data); return later({ id }); };
 export const deleteDoc = async ref => { const data = read(); delete data[at(ref)]; write(data); return later(); };
 export const signInWithEmailAndPassword = () => later(), signOut = () => later();

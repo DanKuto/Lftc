@@ -3,11 +3,11 @@
 const Q=new URLSearchParams(location.search);localStorage.removeItem('lftc.siteFilter');
 for(const spec of (Q.get('s')||'390;390,open').split(';')){const [w,...o]=spec.split(','),q=Object.fromEntries(o.map(x=>x.includes('=')?x.split('='):[x,'1'])),f=document.createElement('iframe');
 f.src='trial.html'+(q.theme?'?theme='+q.theme:'');f.style.cssText=`width:${w}px;height:${Q.get('h')||880}px;border:0;flex:none`;
-f.onload=()=>setTimeout(()=>{const d=f.contentDocument,row=d.getElementById('site-filter'),tap=()=>[...row.children].find(e=>!e.classList.contains('shut')).firstElementChild.click();
+f.onload=()=>setTimeout(()=>{const d=f.contentDocument,row=d.getElementById('site-filter'),tap=()=>row.querySelector('.on').click(),W=f.contentWindow,hold=()=>q.at&&W.requestAnimationFrame(()=>W.requestAnimationFrame(()=>d.getAnimations().forEach(a=>{if(a.transitionProperty){a.pause();a.currentTime=+q.at}})));
 d.head.append(Object.assign(d.createElement('style'),{textContent:'#trial-bar{display:none!important}html{scrollbar-width:none;scrollbar-gutter:auto!important}'}));
 if(q.site){tap();[...row.querySelectorAll('button')].find(b=>b.textContent.trim()===q.site).click()}
-if(q.open)setTimeout(tap,200);if(q.stage)d.querySelector('.stage-btn').click();if(q.form)d.querySelector('button.fixed').click();
+if(q.pick)setTimeout(()=>{(q.stage?d.querySelector('.stage-btn'):row.querySelector('.on')).click();setTimeout(()=>{[...d.querySelectorAll('.top-row button')].find(b=>b.textContent.trim()===q.pick).click();hold()},700)},900);else{if(q.open)setTimeout(()=>{tap();hold()},900);if(q.stage)setTimeout(()=>{d.querySelector('.stage-btn').click();hold()},900)}if(q.form)d.querySelector('button.fixed').click();
 setTimeout(()=>{const p=document.createElement('p'),s=row.getBoundingClientRect(),n=d.querySelector(".month-nav").getBoundingClientRect(),fs=[...d.querySelectorAll('#form-site label')];
-p.textContent=`${w}: 選項右邊${s.right|0} 右組左邊${n.left|0} 最窄${Math.min(...[...row.children].filter(e=>!e.classList.contains('shut')).map(e=>e.offsetWidth))}${fs.length?' 表單'+fs.map(e=>e.scrollWidth+'/'+e.clientWidth).join(' '):''}`;
-p.style.cssText='position:absolute;bottom:0;background:#fff;margin:0;font:12px sans-serif;left:'+f.offsetLeft+'px';if(!Q.get('clean'))document.body.append(p)},1200)},2200);document.body.append(f)}
+p.textContent=`${w}: 選項右邊${s.right|0} 右組左邊${n.left|0} ${fs.length?' 表單'+fs.map(e=>e.scrollWidth+'/'+e.clientWidth).join(' '):''}`;
+p.style.cssText='position:absolute;bottom:0;background:#fff;margin:0;font:12px sans-serif;left:'+f.offsetLeft+'px';if(!Q.get('clean'))document.body.append(p)},2600)},2200);document.body.append(f)}
 </script></body>

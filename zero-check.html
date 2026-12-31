@@ -6,7 +6,7 @@ let W,D;const load=async(q='')=>{f.src='trial.html'+q;await new Promise(r=>f.onl
 const only=new URLSearchParams(location.search).get('only');
 const btn=(t,root=D)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
 const row=()=>D.getElementById('site-filter'),shown=()=>[...row().children].filter(e=>W.getComputedStyle(e).visibility==='visible'&&e.offsetWidth>5).map(e=>e.textContent.trim()).join(' ');
-const slide=async()=>{[...row().children].find(e=>!e.classList.contains('shut')).firstElementChild.click();await wait(500)};
+const slide=async()=>{row().querySelector('.on').click();await wait(500)};
 const pick=async s=>{await slide();btn(s,row()).click();await wait(500)};
 const month=()=>D.querySelectorAll('.touch-pan-y .w-1\\/3')[1];
 const bars=()=>[...new Set([...month().querySelectorAll('.wk-row [data-flip]')].map(e=>e.dataset.flip.split('|')[0]))].sort().join(' ');
@@ -24,8 +24,19 @@ localStorage.removeItem(KEY);localStorage.setItem('lftc.siteFilter','all');await
 ok([...D.querySelectorAll('#site-filter button')].map(b=>b.textContent.trim()).join(' ')==='全部 AP7 F22 F25 零廢','選項順序：全部 AP7 F22 F25 零廢');
 ok(shown()==='全部','平常只露出「全部」：'+shown());await slide();ok(shown()==='全部 AP7 F22 F25 零廢','點「全部」滑出全部選項：'+shown());
 D.querySelector('header').dispatchEvent(new W.PointerEvent('pointerdown',{bubbles:true}));await wait(500);ok(shown()==='全部','點別的地方收起');
-await slide();row().children[3].firstElementChild.focus();W.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Escape'}));await wait(500);ok(shown()==='全部'&&D.activeElement===row().children[0].firstElementChild,'按 Esc 收起，焦點回到「全部」');
+await slide();row().children[3].focus();W.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Escape'}));await wait(500);ok(shown()==='全部'&&D.activeElement===row().children[0],'按 Esc 收起，焦點回到「全部」');
 await pick('零廢');ok(shown()==='零廢'&&bars()==='d1 d2 d3','選零廢：只露出零廢，月曆只有零廢：'+bars());await slide();ok(shown()==='全部 AP7 F22 F25 零廢','選了零廢再點開，全部選項都在');await slide();await pick('全部');ok(shown()==='全部','選「全部」回到全部');
+const st=()=>D.querySelector('.stage-btn'),vis=e=>W.getComputedStyle(e).visibility==='visible',opts=()=>[...D.querySelectorAll('#stage-picker button')].filter(vis).map(e=>e.textContent.trim()).join(' ');
+const tapSt=async()=>{st().click();await wait(600)};
+ok(opts()===''&&vis(st()),'平常只露出「廠房」');await tapSt();ok(opts()==='鋼構 外牆 快完工 已建廠'&&shown()==='','點「廠房」滑出：'+opts()+'，左邊「全部」先讓位');
+{const L=D.querySelector('.top-row').getBoundingClientRect(),xs=[...D.querySelectorAll('#stage-picker .opt-name'),st()].map(e=>e.getBoundingClientRect());ok(xs.every((x,i)=>!i||x.left>=xs[i-1].right-1||i===4),'四個選項由左到右，沒有重疊')}
+W.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Escape'}));await wait(500);ok(opts()===''&&shown()==='全部','按 Esc 收起廠房，「全部」回來');
+await tapSt();D.querySelector('header').dispatchEvent(new W.PointerEvent('pointerdown',{bubbles:true}));await wait(500);ok(opts()==='','點別的地方收起廠房');
+await tapSt();await tapSt();ok(opts()===''&&!(W.savedSettings||[]).length,'再點「廠房」收起，沒有存東西');
+await tapSt();const S0=D.querySelector('#stage-picker .on').textContent.trim();btn(S0).click();await wait(500);ok(opts()===''&&!(W.savedSettings||[]).length,'選原本的「'+S0+'」只收起，不多存');
+await tapSt();const S1=S0==='快完工'?'外牆':'快完工';btn(S1).click();await wait(600);ok(opts()===''&&W.savedSettings?.length===1&&D.querySelector('#stage-picker .on').textContent.trim()===S1&&D.activeElement!==D.querySelector('#stage-picker .on'),'選「'+S1+'」：存一次、收起、底線換過去：'+JSON.stringify(W.savedSettings));
+await slide();ok(!vis(st())&&shown()==='全部 AP7 F22 F25 零廢','點開「全部」時「廠房」先讓位');await slide();ok(vis(st()),'收起後「廠房」回來');
+{const an=new Set();for(const go of [()=>row().querySelector('.on').click(),()=>st().click()]){go();await wait(60);D.getAnimations().forEach(a=>a.transitionProperty&&a.effect.target.closest?.('.top-row')&&an.add(a.transitionProperty));await wait(600);W.dispatchEvent(new W.KeyboardEvent('keydown',{key:'Escape'}));await wait(600)}ok([...an].length>1&&[...an].every(p=>['transform','opacity','visibility','color'].includes(p)),'滑動只用位移和淡入淡出，不重新排版：'+[...an].join(' '))}
 const all=bars();log('  全部：'+all);await pick('AP7');ok(bars()==='a1 a2 a3 a4','AP7 只有 AP7：'+bars());await pick('F22');ok(bars()==='c1 c2 c3','F22 只有 F22：'+bars());await pick('F25');ok(bars()==='b1 b2 b3','F25 只有 F25（含沒寫工地的舊工項）：'+bars());
 if(only!=='零廢'){log('— F22');await pick('F22');await load();ok(bars()==='c1 c2 c3'&&shown()==='F22','重新整理後還記得選 F22');
 await open(31);ok(items().length===2&&items().every(e=>e.textContent.includes('F22')),'資訊卡 31 日列 F22 兩項，都標 F22');
