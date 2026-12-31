@@ -6,7 +6,7 @@ let W,D;const load=async(q='')=>{f.src='trial.html'+q;await new Promise(r=>f.onl
 const btn=(t,root=D)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
 const pick=async s=>{btn(s,D.getElementById('site-filter')).click();await wait(250)};
 const month=()=>D.querySelectorAll('.touch-pan-y .w-1\\/3')[1];
-const bars=()=>[...new Set([...month().querySelectorAll('.wk-row [data-flip]')].map(e=>e.dataset.flip.split('|')[1]))].sort().join(' ');
+const bars=()=>[...new Set([...month().querySelectorAll('.wk-row [data-flip]')].map(e=>e.dataset.flip.split('|')[0]))].sort().join(' ');
 const open=async n=>{const day=()=>[...month().querySelectorAll('.wk-row > div')].find(d=>d.querySelector('.daynum')?.textContent.trim()===String(n));if(D.querySelector('.day-pane.cur')){day().click();await wait(600)}if(!D.querySelector('.day-pane.cur')){day().click();await wait(600)}};
 const items=()=>[...D.querySelectorAll('.day-pane.cur .day-item')];
 const item=id=>items().find(e=>e.dataset.flip.split('|')[1]===id);
