@@ -97,7 +97,7 @@
         .top-row button:focus-visible { outline-offset: -3px; }
         .row-opt { color: rgb(var(--stone-500)); }
         .row-opt.on { color: rgb(var(--stone-800)); }
-        .row-opt, .stage-btn { transition: transform var(--slide), opacity .26s ease-out, visibility .26s, color .2s; }
+        .row-opt, .stage-btn { transition: transform var(--slide), opacity .22s .06s ease-out, visibility .28s, color .2s; }
         .top-row button:hover { color: rgb(var(--stone-900)); }
         .opt-name { position: relative; }
         .opt-name::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 1.5px; background: rgb(var(--seal)); opacity: 0; transition: opacity .2s; }
@@ -118,7 +118,7 @@
         .stages-open .stage-btn .chev { transform: rotate(-90deg); }
         /* 收起來的選項和讓位的那一邊：很快淡掉，不跟滑動的字疊在一起 */
         .top-row:not(.sites-open) .site-list .row-opt:not(.on), .top-row:not(.stages-open) .stage-opts .row-opt,
-        .stages-open .site-list .row-opt, .sites-open .stage-btn { opacity: 0; visibility: hidden; transition: transform var(--slide), opacity .14s ease-out, visibility .14s; }
+        .stages-open .site-list .row-opt, .sites-open .stage-btn { opacity: 0; visibility: hidden; transition: transform var(--slide), opacity .1s ease-out, visibility .1s; }
         .month-nav { position: absolute; right: 0; top: 0; display: flex; width: calc(200% / 7); }
         .month-nav button { width: 50%; padding-left: 11px; }
         @media (max-width: 350px) { .stage-opts { right: calc(20% - 2px); } .stages-open .stage-btn .chev { opacity: 0; } }
