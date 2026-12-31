@@ -658,8 +658,11 @@
         
         enableIndexedDbPersistence(db).catch((err) => { console.warn("無法啟用離線快取:", err); });
 
-        const SITES = ['AP7', 'F25'];
-        const SITE_COLLECTIONS = { AP7: 'tasks', F25: 'tasks_F25' };
+        const SITES = ['AP7', 'F22', 'F25'];
+        // F22 和 F25 放同一個集合，用工項的 site 欄位分；舊工項沒有 site，照集合算 AP7 或 F25
+        const SITE_COLLECTIONS = { AP7: 'tasks', F22: 'tasks_F25', F25: 'tasks_F25' };
+        const COLLECTION_DEFAULT_SITE = { tasks: 'AP7', tasks_F25: 'F25' };
+        const siteOf = (name, data) => SITE_COLLECTIONS[data.site] === name ? data.site : COLLECTION_DEFAULT_SITE[name];
         const SETTINGS_DOC = doc(db, 'settings', 'calendar');
         const SITE_FILTER_KEY = 'lftc.siteFilter';
         const WEATHER_MAX_AGE = 15 * 60 * 1000;
@@ -801,7 +804,7 @@
                 },
                 threeMonthsGrids() { return this.shownMonths.map(([y, m]) => this.generateMonthGrid(y, m, this.filteredTasks)); },
                 trackRooms() {
-                    // 每週的高度取「全部／AP7／F25」裡最高的，切換工地時月曆大小才不會變
+                    // 每週的高度取「全部」和各工地裡最高的，切換工地時月曆大小才不會變
                     const choices = this.siteOptions.map(o => this.searchedTasks.filter(t => o.value === 'all' || t.site === o.value));
                     return this.shownMonths.map(([y, m]) => {
                         const grids = choices.map(tasks => this.toWeeks(this.generateMonthGrid(y, m, tasks)));
@@ -1246,14 +1249,15 @@
 
                     this.isLoadingHistory = true;
                     try {
-                        const snapshots = await Promise.all(SITES.map(site => {
-                            const q = query(collection(db, SITE_COLLECTIONS[site]), where("endDate", ">=", startStr), where("endDate", "<=", endStr));
-                            return getDocs(q).then(snapshot => ({ site, snapshot }));
+                        const snapshots = await Promise.all(Object.keys(COLLECTION_DEFAULT_SITE).map(name => {
+                            const q = query(collection(db, name), where("endDate", ">=", startStr), where("endDate", "<=", endStr));
+                            return getDocs(q).then(snapshot => ({ name, snapshot }));
                         }));
                         let monthData = [];
-                        snapshots.forEach(({ site, snapshot }) => {
+                        snapshots.forEach(({ name, snapshot }) => {
                             snapshot.forEach(d => {
-                                monthData.push({ id: d.id, ...d.data(), site, expanded: false, showCompleteOptions: false });
+                                const data = d.data();
+                                monthData.push({ id: d.id, ...data, site: siteOf(name, data), expanded: false, showCompleteOptions: false });
                             });
                         });
                         // 換月後才讀到的工項會讓月曆列變高，資訊卡一樣停在原位
@@ -1613,7 +1617,7 @@
                 },
                 async saveTask() {
                     if (!this.user) return alert('權限不足，請先登入。');
-                    if (!SITES.includes(this.newTask.site)) return alert('請勾選施工地點是 AP7 還是 F25。');
+                    if (!SITES.includes(this.newTask.site)) return alert('請勾選施工地點是 AP7、F22 還是 F25。');
                     const end = this.calculateEndDate(this.newTask.startDate, this.newTask.days, this.newTask.includeSaturday, this.newTask.includeSunday);
                     let locationString = this.newTask.locations.map(l => `${l.phase} ${l.building}${l.floor!=='無'?' '+l.floor:''}`).join(' / ');
                     const formattedData = {
@@ -1636,7 +1640,7 @@
                             if (original.startDate !== formattedData.startDate) formattedData.sortKey = null;
                             else if (original.site !== formattedData.site) formattedData.sortKey = { ...original.sortKey };
                         }
-                        if (original && original.site === formattedData.site) {
+                        if (original && SITE_COLLECTIONS[original.site] === SITE_COLLECTIONS[formattedData.site]) {
                             await updateDoc(taskRef(original), formattedData);
                             this.updateLocalCache(original.id, formattedData);
                         } else if (original) {
