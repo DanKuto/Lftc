@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset="utf-8"><title>各種寬度</title><body style="margin:8px;display:flex;gap:12px;background:#888"><script>
+const q=new URLSearchParams(location.search),t=q.get('theme')?'?theme='+q.get('theme'):'';
+for(const w of (q.get('w')||'320,360,390,430').split(',')){const f=document.createElement('iframe');f.src='trial.html'+t;f.style.cssText=`width:${w}px;height:880px;border:0;flex:none`;f.onload=()=>setTimeout(()=>{const d=f.contentDocument;d.getElementById('trial-bar').remove();
+if(q.get('site'))[...d.querySelectorAll('#site-filter button')].find(b=>b.textContent.trim()===q.get('site')).click();
+if(q.get('form'))d.querySelector('button.fixed').click();
+if(q.get('day'))setTimeout(()=>{[...d.querySelectorAll('.touch-pan-y .w-1\\/3')[1].querySelectorAll('.wk-row > div')].find(x=>x.querySelector('.daynum')?.textContent.trim()===q.get('day')).click();setTimeout(()=>d.getElementById('day-panel').scrollIntoView({block:'center'}),700)},300);
+const p=document.createElement('p');const r=d.querySelector('#site-filter').parentElement;p.textContent=`${w}: ${r.scrollWidth}/${r.clientWidth} ${r.clientHeight}`;p.style.cssText='position:absolute;bottom:0;background:#fff;margin:0;left:'+f.offsetLeft+'px';document.body.append(p)},2500);document.body.append(f)}
+</script></body>

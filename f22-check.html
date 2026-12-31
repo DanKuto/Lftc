@@ -1,0 +1,51 @@
+<!DOCTYPE html><meta charset="utf-8"><title>F22 自動檢查</title><body style="margin:0;background:#fff;color:#000"><iframe id="f" style="width:390px;height:600px;border:0"></iframe><pre id="out" style="font:13px/1.6 sans-serif;white-space:pre-wrap;margin:8px"></pre><script type="module">
+const KEY='lftc.trial.f22.v1',f=document.getElementById('f'),out=document.getElementById('out');let bad=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),log=s=>out.textContent+=s+'\n',ok=(c,s)=>{if(!c)bad++;log((c?'✓ ':'✗ ')+s)};
+const db=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
+let W,D;const load=async(q='')=>{f.src='trial.html'+q;await new Promise(r=>f.onload=r);W=f.contentWindow;D=f.contentDocument;W.alerts=[];W.alert=m=>W.alerts.push(m);W.confirm=()=>true;await wait(1800)};
+const btn=(t,root=D)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+const pick=async s=>{btn(s,D.getElementById('site-filter')).click();await wait(250)};
+const month=()=>D.querySelectorAll('.touch-pan-y .w-1\\/3')[1];
+const bars=()=>[...new Set([...month().querySelectorAll('.wk-row [data-flip]')].map(e=>e.dataset.flip.split('|')[1]))].sort().join(' ');
+const open=async n=>{const day=()=>[...month().querySelectorAll('.wk-row > div')].find(d=>d.querySelector('.daynum')?.textContent.trim()===String(n));if(D.querySelector('.day-pane.cur')){day().click();await wait(600)}if(!D.querySelector('.day-pane.cur')){day().click();await wait(600)}};
+const items=()=>[...D.querySelectorAll('.day-pane.cur .day-item')];
+const item=id=>items().find(e=>e.dataset.flip.split('|')[1]===id);
+const act=async(id,t)=>{let i=item(id);if(!btn(t,i)){(i.querySelector('.cursor-pointer')||i).click();await wait(300)}btn(t,item(id)).click();await wait(400)};
+const boxes=()=>[...D.querySelectorAll('#form-site label')];
+const tick=async s=>{boxes().find(l=>l.textContent.trim()===s).querySelector('input').click();await wait(150)};
+const set=(el,v)=>{el.value=v;el.dispatchEvent(new W.Event('change',{bubbles:true}));el.dispatchEvent(new W.Event('input',{bubbles:true}))};
+const save=async()=>{D.querySelector('form.space-y-4').dispatchEvent(new W.Event('submit',{bubbles:true,cancelable:true}));await wait(900)};
+const formOpen=()=>!!D.getElementById('form-site')&&D.getElementById('form-site').offsetParent!==null;
+try{
+localStorage.removeItem(KEY);localStorage.setItem('lftc.siteFilter','all');await load();
+ok([...D.querySelectorAll('#site-filter button')].map(b=>b.textContent.trim()).join(' ')==='全部 AP7 F22 F25','篩選列順序：全部 AP7 F22 F25');
+const all=bars();log('  全部：'+all);await pick('AP7');ok(bars()==='a1 a2 a3 a4','AP7 只有 AP7：'+bars());await pick('F22');ok(bars()==='c1 c2 c3','F22 只有 F22：'+bars());await pick('F25');ok(bars()==='b1 b2 b3','F25 只有 F25（含沒寫工地的舊工項）：'+bars());
+await pick('F22');await load();ok(bars()==='c1 c2 c3','重新整理後還記得選 F22');
+await open(31);ok(items().length===2&&items().every(e=>e.textContent.includes('F22')),'資訊卡 31 日列 F22 兩項，都標 F22');
+// Excel
+await new Promise((y,n)=>D.head.append(Object.assign(D.createElement('script'),{src:'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',onload:y,onerror:n})));
+let book,name;W.XLSX.writeFile=(b,n)=>{book=b;name=n};D.querySelector('[title*="搜尋"], [aria-label*="搜尋"]').click();await wait(400);
+const xls=async()=>{book=null;btn('匯出EXCEL').click();await wait(500);const rows=W.XLSX.utils.sheet_to_json(book.Sheets['每日排程'],{header:1,defval:'',blankrows:false}).map(r=>r.slice(-9)).slice(1);return[...new Set(rows.map(r=>r[2]))].sort().join(' ')};
+let sites=await xls();ok(sites==='F22'&&name.startsWith('F22現場排程表'),'選 F22 匯出：廠別只有 '+sites+'，檔名 '+name);await pick('全部');sites=await xls();ok(sites==='AP7 F22 F25','選全部匯出：廠別有 '+sites);
+// 新增
+await pick('F22');D.querySelector('button.fixed').click();await wait(400);ok(boxes().map(l=>l.textContent.trim()).join(' ')==='AP7 F22 F25','表單勾選順序：'+boxes().map(l=>l.textContent.trim()).join(' '));
+ok(boxes().filter(l=>l.querySelector('input').checked).map(l=>l.textContent.trim()).join()==='F22','正在看 F22 時新增，自動勾 F22');
+const sel=[...D.querySelectorAll('form.space-y-4 select')],by=v=>sel.find(s=>[...s.options].some(o=>o.value===v||o.textContent.trim()===v));set(by('和億'),'和億');await wait(100);set([...D.querySelectorAll('form.space-y-4 select')].find(s=>[...s.options].some(o=>o.value==='測PIM')),'測PIM');await wait(200);await save();
+let id=Object.keys(db()).find(k=>k.includes('/n'));ok(id?.startsWith('tasks_F25/')&&db()[id].site==='F22','新增存成 F22');const nid=id?.split('/')[1];ok(bars().includes(nid),'新增後馬上出現在 F22 月曆');
+await load();ok(bars().includes(nid),'重新整理後還在 F22');await pick('F25');ok(!bars().includes(nid),'F25 看不到這筆');await pick('F22');
+// 改工地 F22→F25→AP7→F22
+const move=async(to,path)=>{await pick('全部');await open(31);await act(nid,'修改');await tick(to);ok(boxes().filter(l=>l.querySelector('input').checked).length===1,'  只勾一個');await save();const ks=Object.keys(db()).filter(k=>k.endsWith('/'+nid));ok(ks.length===1&&ks[0]===path+'/'+nid&&db()[ks[0]].site===to,`改勾 ${to}：只有一筆，沒有重複`);await load();await pick(to);ok(bars().includes(nid),`  重新整理後在 ${to}`)};
+await move('F25','tasks_F25');await move('F22','tasks_F25');await move('AP7','tasks');await move('F22','tasks_F25');
+// 複製
+await open(31);await act('c2','複製');ok(formOpen()&&boxes()[1].querySelector('input').checked,'複製 F22 工項，表單勾 F22');await save();ok(Object.entries(db()).filter(([k,v])=>k.includes('/n')&&v.site==='F22').length===2,'複製存成 F22');
+// 鍵盤換順序
+await open(31);const o1=items().map(e=>e.dataset.flip.split('|')[1]).join(' ');items()[0].querySelector('.drag-handle').dispatchEvent(new W.KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));await wait(900);const o2=items().map(e=>e.dataset.flip.split('|')[1]).join(' ');ok(o1!==o2,'F22 工項可以換順序');await load();await open(31);ok(items().map(e=>e.dataset.flip.split('|')[1]).join(' ')===o2,'換好的順序重新整理後還在');
+// 刪除
+await act(nid,'刪除');await wait(500);ok(!Object.keys(db()).some(k=>k.endsWith('/'+nid)),'刪除 F22 工項');
+// 沒勾
+await pick('全部');D.querySelector('button.fixed').click();await wait(300);ok(boxes().every(l=>!l.querySelector('input').checked),'看全部時新增，不預先勾');await save();ok(W.alerts.at(-1)?.includes('F22'),'沒勾就存：'+W.alerts.at(-1));
+await load('?site=F22');ok(bars().startsWith('c1'),'?site=F22 直接看 F22');
+const seedKeep=['tasks/a1','tasks/a2','tasks/a3','tasks/a4','tasks/a5','tasks_F25/b1','tasks_F25/b2','tasks_F25/b3'];ok(seedKeep.every(k=>db()[k])&&!('site' in db()['tasks/a1'])&&!db()['tasks/a1'].sortKey,'原來的 AP7、F25 工項都沒動');
+}catch(e){bad++;log('✗ 中斷：'+e.stack)}
+localStorage.removeItem(KEY);localStorage.removeItem('lftc.siteFilter');log(bad?`✗ ${bad} 項不對`:'✓ 全部通過');document.title=bad?'FAIL':'PASS';
+</script></body>
