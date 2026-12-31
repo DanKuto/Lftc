@@ -1,9 +1,13 @@
-<!DOCTYPE html><meta charset="utf-8"><title>各種寬度</title><body style="margin:8px;display:flex;gap:12px;background:#888"><script>
-const q=new URLSearchParams(location.search),t=q.get('theme')?'?theme='+q.get('theme'):'';
-for(const w of (q.get('w')||'320,360,390,430').split(',')){const f=document.createElement('iframe');f.ariaHidden='true';f.setAttribute('aria-hidden','true');f.src='trial.html'+t;f.style.cssText=`width:${w}px;height:880px;border:0;flex:none`;f.onload=()=>setTimeout(()=>{const d=f.contentDocument;d.getElementById('trial-bar').remove();
-if(q.get('site')){const B=()=>[...d.querySelectorAll('#site-filter button')];localStorage.removeItem('lftc.siteFilter');B()[0].click();B().find(b=>b.textContent.trim()===q.get('site')).click()}
-if(q.get('open'))[...d.querySelectorAll('#site-filter > div')].find(e=>!e.classList.contains('shut')).firstElementChild.click();
-if(q.get('form'))d.querySelector('button.fixed').click();
-if(q.get('day'))setTimeout(()=>{[...d.querySelectorAll('.touch-pan-y .w-1\\/3')[1].querySelectorAll('.wk-row > div')].find(x=>x.querySelector('.daynum')?.textContent.trim()===q.get('day')).click();setTimeout(()=>d.getElementById('day-panel').scrollIntoView({block:'center'}),700)},300);
-const p=document.createElement('p');const r=d.querySelector('#site-filter').parentElement;setTimeout(()=>{const s=r.children[0].getBoundingClientRect(),n=r.children[1].getBoundingClientRect(),fs=d.querySelector('#form-site');p.textContent+=` 選項右邊${s.right|0} 右組左邊${n.left|0} 最窄${Math.min(...[...r.querySelectorAll('#site-filter > div:not(.shut)')].map(e=>e.offsetWidth))} 表單${fs?fs.scrollWidth+'/'+fs.clientWidth:''}`},900);p.textContent=`${w}: ${r.scrollWidth}/${r.clientWidth} ${r.clientHeight}`;p.style.cssText='position:absolute;bottom:0;background:#fff;margin:0;left:'+f.offsetLeft+'px';document.body.append(p)},2500);document.body.append(f)}
+<!DOCTYPE html><meta charset="utf-8"><title>各種畫面</title><body style="margin:8px;display:flex;gap:12px;background:#888"><script>
+// ?s=390;390,open;390,site=零廢,theme=dark;320,form  每一格一種畫面，&h= 高度
+const Q=new URLSearchParams(location.search);localStorage.removeItem('lftc.siteFilter');
+for(const spec of (Q.get('s')||'390;390,open').split(';')){const [w,...o]=spec.split(','),q=Object.fromEntries(o.map(x=>x.includes('=')?x.split('='):[x,'1'])),f=document.createElement('iframe');
+f.src='trial.html'+(q.theme?'?theme='+q.theme:'');f.style.cssText=`width:${w}px;height:${Q.get('h')||880}px;border:0;flex:none`;
+f.onload=()=>setTimeout(()=>{const d=f.contentDocument,row=d.getElementById('site-filter'),tap=()=>[...row.children].find(e=>!e.classList.contains('shut')).firstElementChild.click();
+d.head.append(Object.assign(d.createElement('style'),{textContent:'#trial-bar{display:none!important}html{scrollbar-width:none;scrollbar-gutter:auto!important}'}));
+if(q.site){tap();[...row.querySelectorAll('button')].find(b=>b.textContent.trim()===q.site).click()}
+if(q.open)setTimeout(tap,200);if(q.form)d.querySelector('button.fixed').click();
+setTimeout(()=>{const p=document.createElement('p'),s=row.getBoundingClientRect(),n=row.nextElementSibling.getBoundingClientRect(),fs=[...d.querySelectorAll('#form-site label')];
+p.textContent=`${w}: 選項右邊${s.right|0} 右組左邊${n.left|0} 最窄${Math.min(...[...row.children].filter(e=>!e.classList.contains('shut')).map(e=>e.offsetWidth))}${fs.length?' 表單'+fs.map(e=>e.scrollWidth+'/'+e.clientWidth).join(' '):''}`;
+p.style.cssText='position:absolute;bottom:0;background:#fff;margin:0;font:12px sans-serif;left:'+f.offsetLeft+'px';if(!Q.get('clean'))document.body.append(p)},1200)},2200);document.body.append(f)}
 </script></body>
