@@ -1,0 +1,38 @@
+<!DOCTYPE html><meta charset="utf-8"><title>幹纜管線檢查</title><body style="margin:0;background:#fff;color:#000"><iframe aria-hidden="true" id="f" style="width:390px;height:600px;border:0"></iframe><pre id="out" style="font:13px/1.6 sans-serif;white-space:pre-wrap;margin:8px"></pre><script type="module">
+const KEY='lftc.trial.zero.v1',f=document.getElementById('f'),out=document.getElementById('out');let bad=0;
+const wait=ms=>new Promise(r=>setTimeout(r,ms)),log=s=>out.textContent+=s+'\n',ok=(c,s)=>{if(!c)bad++;log((c?'✓ ':'✗ ')+s)};
+const db=()=>JSON.parse(localStorage.getItem(KEY)||'{}');
+let W,D;const load=async(q='')=>{f.src='trial.html'+q;await new Promise(r=>f.onload=r);W=f.contentWindow;D=f.contentDocument;W.alerts=[];W.alert=m=>W.alerts.push(m);W.confirm=()=>true;for(let i=0;i<60&&!D.querySelectorAll('.touch-pan-y .w-1\\/3').length;i++)await wait(100);if(!D.querySelectorAll('.touch-pan-y .w-1\\/3').length){log('  （這次網頁沒載起來，重載一次。沒載到的檔案：'+W.performance.getEntriesByType('resource').filter(e=>e.responseStatus===0||e.responseStatus>=400||!e.responseEnd).map(e=>e.name).join(' ')+'）');return load(q)}await wait(1500)};
+const only=new URLSearchParams(location.search).get('only');
+const btn=(t,root=D)=>[...root.querySelectorAll('button')].find(b=>b.textContent.trim()===t);
+const row=()=>D.getElementById('site-filter'),shown=()=>[...row().children].filter(e=>W.getComputedStyle(e).visibility==='visible'&&e.offsetWidth>5).map(e=>e.textContent.trim()).join(' ');
+const slide=async()=>{row().querySelector('.on').click();await wait(500)};
+const pick=async s=>{await slide();btn(s,row()).click();await wait(500)};
+const month=()=>D.querySelectorAll('.touch-pan-y .w-1\\/3')[1];
+const bars=()=>[...new Set([...month().querySelectorAll('.wk-row [data-flip]')].map(e=>e.dataset.flip.split('|')[0]))].sort().join(' ');
+const open=async n=>{const day=()=>[...month().querySelectorAll('.wk-row > div')].find(d=>d.querySelector('.daynum')?.textContent.trim()===String(n));if(D.querySelector('.day-pane.cur')){day().click();await wait(600)}if(!D.querySelector('.day-pane.cur')){day().click();await wait(600)}};
+const items=()=>[...D.querySelectorAll('.day-pane.cur .day-item')];
+const item=id=>items().find(e=>e.dataset.flip.split('|')[1]===id);
+const act=async(id,t)=>{let i=item(id);if(!btn(t,i)){(i.querySelector('.cursor-pointer')||i).click();await wait(300)}btn(t,item(id)).click();await wait(400)};
+const boxes=()=>[...D.querySelectorAll('#form-site label')];
+const tick=async s=>{boxes().find(l=>l.textContent.trim()===s).querySelector('input').click();await wait(150)};
+const set=(el,v)=>{el.value=v;el.dispatchEvent(new W.Event('change',{bubbles:true}));el.dispatchEvent(new W.Event('input',{bubbles:true}))};
+const save=async()=>{D.querySelector('form.space-y-4').dispatchEvent(new W.Event('submit',{bubbles:true,cancelable:true}));await wait(900)};
+const formOpen=()=>!!D.getElementById('form-site')&&D.getElementById('form-site').offsetParent!==null;
+try{
+localStorage.removeItem(KEY);localStorage.setItem('lftc.siteFilter','all');
+const subs=()=>[...D.querySelectorAll('form.space-y-4 .grid-cols-2 label')].filter(l=>/管線|配管|分歧器|天線/.test(l.textContent)),names=()=>subs().map(l=>l.textContent.trim()).join(' ');
+const cat=async v=>{set([...D.querySelectorAll('form.space-y-4 select')].find(s=>[...s.options].some(o=>o.value==='測PIM')),v);await wait(200)};
+for(const site of ['AP7','F22','F25','零廢']){await load('?site='+encodeURIComponent(site));D.querySelector('button.fixed').click();await wait(400);
+set([...D.querySelectorAll('form.space-y-4 select')].find(s=>[...s.options].some(o=>o.value==='和億')),'和億');await cat('基地訊號');
+ok(names()==='光纖管線 導波管線 幹纜管線 配管 分歧器 天線',site+' 基地訊號細項：'+names());
+subs().find(l=>l.textContent.trim()==='幹纜管線').querySelector('input').click();await wait(100);await save();
+const k=Object.keys(db()).find(k=>k.includes('/n'));ok(k&&db()[k].subItems.join()==='幹纜管線'&&(db()[k].site||'AP7')===site,site+' 存成 '+JSON.stringify(k&&db()[k].subItems));
+await load('?site='+encodeURIComponent(site));await open(31);const i=k&&item(k.split('/')[1]);ok(i?.textContent.includes('幹纜管線'),site+' 重新整理後資訊卡看得到「幹纜管線」');
+if(i){await act(k.split('/')[1],'修改');ok(subs().filter(l=>l.querySelector('input').checked).map(l=>l.textContent.trim()).join()==='幹纜管線',site+' 按修改時還勾著')}
+localStorage.removeItem(KEY)}
+ok(!W.alerts.length,'沒有跳出錯誤');
+}catch(e){bad++;log('✗ 中斷：'+e.stack)}
+localStorage.removeItem('lftc.siteFilter');log(bad?`✗ ${bad} 項不對`:'✓ 全部通過');document.title=bad?'FAIL':'PASS';
+D.querySelector('form.space-y-4 .grid-cols-2:has(input[value="幹纜管線"])')?.scrollIntoView({block:'center'});
+</script></body>
