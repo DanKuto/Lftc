@@ -51,7 +51,7 @@ await act(nid,'刪除');await wait(500);ok(!Object.keys(db()).some(k=>k.endsWith
 // 沒勾
 await pick('全部');D.querySelector('button.fixed').click();await wait(300);ok(boxes().every(l=>!l.querySelector('input').checked),'看全部時新增，不預先勾');await save();ok(W.alerts.at(-1)?.includes('F22'),'沒勾就存：'+W.alerts.at(-1));
 }
-log('— 零廢');{await pick('零廢');await load();ok(bars()==='d1 d2 d3'&&shown()==='零廢','重新整理後還記得選 零廢');
+ok(['tasks/a1','tasks/a5','tasks_F25/b1','tasks_F25/b2'].every(k=>db()[k]),'F22 這輪沒動到 AP7、F25');localStorage.removeItem(KEY);log('— 零廢');{await pick('零廢');await load();ok(bars()==='d1 d2 d3'&&shown()==='零廢','重新整理後還記得選 零廢');
 await open(31);ok(items().length===2&&items().every(e=>e.textContent.includes('零廢')),'資訊卡 31 日列 零廢 兩項，都標 零廢');
 // Excel
 await new Promise((y,n)=>D.head.append(Object.assign(D.createElement('script'),{src:'https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js',onload:y,onerror:n})));
