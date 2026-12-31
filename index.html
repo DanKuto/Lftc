@@ -92,6 +92,15 @@
         .day-carousel.moved { animation: none; z-index: 30; }
         @keyframes panelIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
         .touch-pan-y { touch-action: pan-y; }
+        /* 左右收合：上方工地篩選點開時選項向右滑出；窄手機上點開時「廠房」先收起來讓位 */
+        .fold-x { display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; transition: grid-template-columns .3s cubic-bezier(.25, .9, .3, 1), opacity .22s, visibility .3s; }
+        .fold-x > * { justify-self: start; width: max-content; }
+        .fold-x > button { transition: transform .3s cubic-bezier(.25, .9, .3, 1); }
+        .fold-x > button:focus-visible { outline-offset: -3px; }
+        .fold-x.shut { grid-template-columns: minmax(0, 0fr); opacity: 0; visibility: hidden; }
+        .fold-x.shut > button { transform: translateX(-14px); }
+        @media (max-width: 439px) { .fold-x.shut-narrow { grid-template-columns: minmax(0, 0fr); opacity: 0; visibility: hidden; } }
+        @media (prefers-reduced-motion: reduce) { .fold-x, .fold-x > button { transition: none; } }
         /* 資訊卡工項右上角的兩條小橫線：按住上下拖動換順序 */
         .drag-handle { position: absolute; top: 5px; right: -13px; width: 44px; height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border-radius: 12px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
         .drag-handle i { width: 18px; height: 2px; border-radius: 2px; background: rgb(var(--stone-400)); transition: background-color .15s; }
@@ -203,14 +212,18 @@
 
             <div class="px-4 relative z-30" ref="controls">
                 <div class="flex items-center justify-between pt-2">
-                    <div class="flex min-[380px]:gap-2" id="site-filter">
-                        <button v-for="opt in siteOptions" :key="opt.value" @click="setSiteFilter(opt.value)" class="h-11 px-1 min-[350px]:px-2 text-[14px] whitespace-nowrap transition active:scale-95"
-                                :class="siteFilter === opt.value ? 'text-stone-900 font-bold' : 'text-stone-500 hover:text-stone-800'">
-                            <span class="pb-1 border-b-[1.5px]" :class="siteFilter === opt.value ? 'border-seal' : 'border-transparent'">{{ opt.label }}</span>
-                        </button>
+                    <div class="flex min-[380px]:-ml-1" id="site-filter" ref="siteFilterRow" role="group" aria-label="工地篩選" @focusout="$event.relatedTarget && !$event.currentTarget.contains($event.relatedTarget) && closeSites()">
+                        <div v-for="opt in siteOptions" :key="opt.value" class="fold-x" :class="{ shut: !sitesOpen && siteFilter !== opt.value }">
+                            <button @click="tapSite(opt.value)" class="h-11 px-1.5 min-[350px]:px-2 min-[380px]:px-3 flex items-center text-[14px] whitespace-nowrap transition active:scale-95"
+                                    :class="siteFilter === opt.value ? 'text-stone-900 font-bold' : 'text-stone-500 hover:text-stone-800'"
+                                    :aria-expanded="siteFilter === opt.value ? sitesOpen : null" :aria-pressed="sitesOpen ? siteFilter === opt.value : null" :aria-label="sitesOpen ? null : `目前顯示${opt.label}，點一下選工地`">
+                                <span class="pb-1 border-b-[1.5px]" :class="siteFilter === opt.value ? 'border-seal' : 'border-transparent'">{{ opt.label }}</span>
+                                <span class="fold-x" :class="{ shut: sitesOpen || siteFilter !== opt.value }"><svg width="14" height="10" viewBox="-8 0 14 10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 1l4 4-4 4"/></svg></span>
+                            </button>
+                        </div>
                     </div>
                     <div class="flex" ref="monthNav">
-                        <button v-if="user" @click="showStages = !showStages" class="h-11 px-2 text-[13px] text-stone-600 hover:text-stone-900 active:scale-95 transition" :aria-expanded="showStages" aria-controls="stage-picker"><span class="flex items-center gap-1.5">廠房<svg width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="showStages ? 'rotate-180' : ''"><path d="M1 1l4 4 4-4"/></svg></span></button>
+                        <div v-if="user" class="fold-x" :class="{ 'shut-narrow': sitesOpen }"><button @click="showStages = !showStages" class="h-11 px-2 text-[13px] whitespace-nowrap text-stone-600 hover:text-stone-900 active:scale-95 transition" :aria-expanded="showStages" aria-controls="stage-picker"><span class="flex items-center gap-1.5">廠房<svg width="10" height="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="showStages ? 'rotate-180' : ''"><path d="M1 1l4 4 4-4"/></svg></span></button></div>
                         <button @click="executeSwipeAnimation(-1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="上個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2L2 9l6 7"/></svg></button>
                         <button @click="executeSwipeAnimation(1)" class="w-11 h-11 flex items-center justify-center text-stone-600 hover:text-stone-900 active:scale-90 transition" aria-label="下個月"><svg width="10" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l6 7-6 7"/></svg></button>
                     </div>
@@ -485,8 +498,8 @@
 
                     <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200">
                         <label class="block text-xs font-bold text-stone-500 mb-2 tracking-wider">施工地點</label>
-                        <div class="flex gap-2 mb-3" id="form-site">
-                            <label v-for="site in SITES" :key="site" class="flex-1 flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 cursor-pointer font-bold text-sm transition-colors"
+                        <div class="flex gap-1.5 min-[380px]:gap-2 mb-3" id="form-site">
+                            <label v-for="site in SITES" :key="site" class="flex-1 flex items-center justify-center gap-1 min-[380px]:gap-1.5 py-2.5 rounded-lg border-2 cursor-pointer font-bold text-sm whitespace-nowrap transition-colors"
                                    :class="newTask.site === site ? 'border-stone-900 bg-stone-900 text-paper shadow-sm' : 'border-stone-200 bg-sheet text-stone-600'">
                                 <input type="checkbox" :checked="newTask.site === site" @change="newTask.site = site" class="w-4 h-4 accent-paper"> {{ site }}
                             </label>
@@ -658,9 +671,9 @@
         
         enableIndexedDbPersistence(db).catch((err) => { console.warn("無法啟用離線快取:", err); });
 
-        const SITES = ['AP7', 'F22', 'F25'];
-        // F22 和 F25 放同一個集合，用工項的 site 欄位分；舊工項沒有 site，照集合算 AP7 或 F25
-        const SITE_COLLECTIONS = { AP7: 'tasks', F22: 'tasks_F25', F25: 'tasks_F25' };
+        const SITES = ['AP7', 'F22', 'F25', '零廢'];
+        // F22、F25、零廢放同一個集合，用工項的 site 欄位分；舊工項沒有 site，照集合算 AP7 或 F25
+        const SITE_COLLECTIONS = { AP7: 'tasks', F22: 'tasks_F25', F25: 'tasks_F25', 零廢: 'tasks_F25' };
         const COLLECTION_DEFAULT_SITE = { tasks: 'AP7', tasks_F25: 'F25' };
         const siteOf = (name, data) => SITE_COLLECTIONS[data.site] === name ? data.site : COLLECTION_DEFAULT_SITE[name];
         const SETTINGS_DOC = doc(db, 'settings', 'calendar');
@@ -721,6 +734,7 @@
                     skyStage: STAGES[0].value,
                     paper: pageColor(),
                     showStages: false,
+                    sitesOpen: false,
                     siteOptions: [{ value: 'all', label: '全部' }, ...SITES.map(s => ({ value: s, label: s }))],
                     siteFilter: ['all', ...SITES].includes(savedSite) ? savedSite : 'all',
                     settings: { contractors: CONFIG.contractors.map(c => ({ ...c })), managers: [...CONFIG.managers] },
@@ -932,6 +946,8 @@
                 window.addEventListener('touchstart', this.handleGlobalTouchStart, { passive: true });
                 window.addEventListener('touchmove', this.handleGlobalTouchMove, { passive: true });
                 window.addEventListener('wheel', this.handleGlobalWheel, { passive: true });
+                window.addEventListener('pointerdown', e => { if (!this.$refs.siteFilterRow.contains(e.target)) this.closeSites(); }, { passive: true });
+                window.addEventListener('keydown', e => { if (e.key === 'Escape') this.closeSites(); });
                 window.addEventListener('scroll', () => { this.trimSpacer(); this.trimGapSoon(); }, { passive: true });
                 ['touchstart', 'touchend', 'touchcancel'].forEach(type => window.addEventListener(type, e => { this._touching = e.touches.length > 0; this.trimGapSoon(); }, { passive: true }));
 
@@ -968,6 +984,18 @@
                         this.$watch('sky', sky => painter.update(sky.scene));
                         this.$watch('skyStage', stage => painter.setStage(stage));
                     }
+                },
+                // 平常只露出正在看的工地；點它滑出全部選項，選好就收回去
+                tapSite(value) {
+                    if (this.sitesOpen) this.setSiteFilter(value);
+                    this.sitesOpen = !this.sitesOpen;
+                },
+                closeSites() {
+                    if (!this.sitesOpen) return;
+                    this.sitesOpen = false;
+                    // 焦點停在正要收起來的選項上時，移回留著的那個
+                    const row = this.$refs.siteFilterRow;
+                    if (row.contains(document.activeElement)) row.children[this.siteOptions.findIndex(o => o.value === this.siteFilter)].firstElementChild.focus();
                 },
                 setSiteFilter(value) {
                     this.siteFilter = value;
@@ -1617,7 +1645,7 @@
                 },
                 async saveTask() {
                     if (!this.user) return alert('權限不足，請先登入。');
-                    if (!SITES.includes(this.newTask.site)) return alert('請勾選施工地點是 AP7、F22 還是 F25。');
+                    if (!SITES.includes(this.newTask.site)) return alert('請勾選施工地點是 AP7、F22、F25 還是零廢。');
                     const end = this.calculateEndDate(this.newTask.startDate, this.newTask.days, this.newTask.includeSaturday, this.newTask.includeSunday);
                     let locationString = this.newTask.locations.map(l => `${l.phase} ${l.building}${l.floor!=='無'?' '+l.floor:''}`).join(' / ');
                     const formattedData = {
