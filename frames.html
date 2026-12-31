@@ -6,8 +6,8 @@ f.src='trial.html'+(q.theme?'?theme='+q.theme:'');f.style.cssText=`width:${w}px;
 f.onload=()=>setTimeout(()=>{const d=f.contentDocument,row=d.getElementById('site-filter'),tap=()=>[...row.children].find(e=>!e.classList.contains('shut')).firstElementChild.click();
 d.head.append(Object.assign(d.createElement('style'),{textContent:'#trial-bar{display:none!important}html{scrollbar-width:none;scrollbar-gutter:auto!important}'}));
 if(q.site){tap();[...row.querySelectorAll('button')].find(b=>b.textContent.trim()===q.site).click()}
-if(q.open)setTimeout(tap,200);if(q.form)d.querySelector('button.fixed').click();
-setTimeout(()=>{const p=document.createElement('p'),s=row.getBoundingClientRect(),n=row.nextElementSibling.getBoundingClientRect(),fs=[...d.querySelectorAll('#form-site label')];
+if(q.open)setTimeout(tap,200);if(q.stage)d.querySelector('.stage-btn').click();if(q.form)d.querySelector('button.fixed').click();
+setTimeout(()=>{const p=document.createElement('p'),s=row.getBoundingClientRect(),n=d.querySelector(".month-nav").getBoundingClientRect(),fs=[...d.querySelectorAll('#form-site label')];
 p.textContent=`${w}: 選項右邊${s.right|0} 右組左邊${n.left|0} 最窄${Math.min(...[...row.children].filter(e=>!e.classList.contains('shut')).map(e=>e.offsetWidth))}${fs.length?' 表單'+fs.map(e=>e.scrollWidth+'/'+e.clientWidth).join(' '):''}`;
 p.style.cssText='position:absolute;bottom:0;background:#fff;margin:0;font:12px sans-serif;left:'+f.offsetLeft+'px';if(!Q.get('clean'))document.body.append(p)},1200)},2200);document.body.append(f)}
 </script></body>
