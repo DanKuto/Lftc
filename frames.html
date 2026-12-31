@@ -1,7 +1,7 @@
 <!DOCTYPE html><meta charset="utf-8"><title>各種畫面</title><body style="margin:8px;display:flex;gap:12px;background:#888"><script>
 // ?s=390;390,open;390,site=零廢,theme=dark;320,form  每一格一種畫面，&h= 高度
 const Q=new URLSearchParams(location.search);localStorage.removeItem('lftc.siteFilter');
-for(const spec of (Q.get('s')||'390;390,open').split(';')){const [w,...o]=spec.split(','),q=Object.fromEntries(o.map(x=>x.includes('=')?x.split('='):[x,'1'])),f=document.createElement('iframe');
+for(const spec of (Q.get('s')||'390;390,open').split(';')){const [w,...o]=spec.split(','),q=Object.fromEntries(o.map(x=>x.includes('=')?x.split('='):[x,'1'])),f=document.createElement('iframe');f.ariaHidden='true';
 f.src='trial.html'+(q.theme?'?theme='+q.theme:'');f.style.cssText=`width:${w}px;height:${Q.get('h')||880}px;border:0;flex:none`;
 f.onload=()=>setTimeout(()=>{const d=f.contentDocument,row=d.getElementById('site-filter'),tap=()=>row.querySelector('.on').click(),W=f.contentWindow,hold=()=>q.at&&W.requestAnimationFrame(()=>W.requestAnimationFrame(()=>d.getAnimations().forEach(a=>{if(a.transitionProperty){a.pause();a.currentTime=+q.at}})));
 d.head.append(Object.assign(d.createElement('style'),{textContent:'#trial-bar{display:none!important}html{scrollbar-width:none;scrollbar-gutter:auto!important}'}));
